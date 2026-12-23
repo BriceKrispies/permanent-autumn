@@ -1,0 +1,15 @@
+# Permanent Autumn
+A game of apples, thorns and long shadows.
+# Typeface
+Caudex by Hjort Nidudsson, SIL Open Font License 1.1
+# Models
+Hand anatomy adapted from Human Base Meshes by the Blender Studio, CC0.
+Everything else was modelled for this game with Blender.
+# Sound
+Layered from CC0 recordings published on OpenGameArt by artisticdude, CaveboyTup,
+Corsica_S, fvcalderan, HaelDB, IgnasD, isaiah658, JaggedStone, Kenney, Ogrebane, PagDev, PWL,
+qubodup, rubberduck, SketchMan3, syncopika, themightyglider, Thimras, TinyWorlds,
+Wolfgang_ and zeroisnotnull.
+# Built with
+Rust, wgpu, winit, glam, cpal, gilrs, fontdue, meshoptimizer and Blender.
+Their licences are listed in the licenses folder.
