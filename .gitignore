@@ -1,0 +1,6 @@
+/target
+/target-*
+*.blend1
+__pycache__/
+/tmp
+/saves

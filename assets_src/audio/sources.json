@@ -1,0 +1,317 @@
+{
+  "license": "CC0-1.0",
+  "site": "https://opengameart.org/content/",
+  "files": "https://opengameart.org/sites/default/files/",
+  "checked": "2026-12-23",
+  "packs": [
+    {
+      "id": "rpg_kenney",
+      "page": "50-rpg-sound-effects",
+      "author": "Kenney",
+      "get": [
+        "RPGsounds_Kenney.zip"
+      ]
+    },
+    {
+      "id": "ui_kenney",
+      "page": "51-ui-sound-effects-buttons-switches-and-clicks",
+      "author": "Kenney",
+      "get": [
+        "UI_SFX_Set.zip"
+      ]
+    },
+    {
+      "id": "sfx100",
+      "page": "100-cc0-sfx",
+      "author": "rubberduck",
+      "get": [
+        "100-CC0-SFX_0.zip"
+      ]
+    },
+    {
+      "id": "rpg80",
+      "page": "80-cc0-rpg-sfx",
+      "author": "rubberduck",
+      "get": [
+        "80-CC0-RPG-SFX_0.zip"
+      ]
+    },
+    {
+      "id": "creature80",
+      "page": "80-cc0-creature-sfx",
+      "author": "rubberduck",
+      "get": [
+        "80-CC0-creature-SFX_0.zip"
+      ]
+    },
+    {
+      "id": "breaking",
+      "page": "75-cc0-breaking-falling-hit-sfx",
+      "author": "rubberduck",
+      "get": [
+        "sfx_breaking_and_falling.zip"
+      ]
+    },
+    {
+      "id": "water40",
+      "page": "40-cc0-water-splash-slime-sfx",
+      "author": "rubberduck",
+      "get": [
+        "water-splash-slime-sfx.zip"
+      ]
+    },
+    {
+      "id": "loops30",
+      "page": "30-cc0-sfx-loops",
+      "author": "rubberduck",
+      "get": [
+        "sfx_loops.zip"
+      ]
+    },
+    {
+      "id": "metalwood",
+      "page": "100-cc0-metal-and-wood-sfx",
+      "author": "rubberduck",
+      "get": [
+        "100-CC0-wood-metal-SFX.zip"
+      ]
+    },
+    {
+      "id": "steps",
+      "page": "different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "author": "TinyWorlds",
+      "get": [
+        "%5Bkdd%5DDifferentSteps_0.zip"
+      ]
+    },
+    {
+      "id": "snow",
+      "page": "42-snow-and-gravel-footsteps",
+      "author": "Corsica_S",
+      "get": [
+        "corsica_s-walking_in_snow.7z"
+      ]
+    },
+    {
+      "id": "rustle",
+      "page": "20-rustles-dry-leaves",
+      "author": "qubodup",
+      "get": [
+        "qubodup-rustle.7z"
+      ]
+    },
+    {
+      "id": "swishes",
+      "page": "swishes-sound-pack",
+      "author": "artisticdude",
+      "get": [
+        "swishes.zip"
+      ]
+    },
+    {
+      "id": "rpg_art",
+      "page": "rpg-sound-pack",
+      "author": "artisticdude",
+      "get": [
+        "rpg_sound_pack.zip"
+      ]
+    },
+    {
+      "id": "freeze",
+      "page": "freeze-spell-0",
+      "author": "artisticdude",
+      "get": [
+        "freeze.wav"
+      ]
+    },
+    {
+      "id": "ice",
+      "page": "ice-breakingshattering",
+      "author": "IgnasD",
+      "get": [
+        "IceShatters_0.zip"
+      ]
+    },
+    {
+      "id": "wolf",
+      "page": "wolf-monster-sound",
+      "author": "CaveboyTup",
+      "get": [
+        "wolf_monster_6.mp3"
+      ]
+    },
+    {
+      "id": "magical",
+      "page": "magic-spell-sfx",
+      "author": "JaggedStone",
+      "get": [
+        "magical_1_0.ogg",
+        "magical_2.ogg",
+        "magical_3.ogg",
+        "magical_4.ogg",
+        "magical_5.ogg",
+        "magical_6_0.ogg",
+        "magical_7_0.ogg"
+      ]
+    },
+    {
+      "id": "flame",
+      "page": "catching-fire",
+      "author": "themightyglider",
+      "get": [
+        "flame_0.ogg"
+      ]
+    },
+    {
+      "id": "spells",
+      "page": "spell-sounds",
+      "author": "HaelDB",
+      "get": [
+        "electricspell.ogg",
+        "electricspell2.ogg",
+        "healing.ogg",
+        "teleport.ogg"
+      ]
+    },
+    {
+      "id": "bell",
+      "page": "bell-dingschimes",
+      "author": "PWL",
+      "get": [
+        "bell_ding1.wav",
+        "bell_ding2.wav",
+        "bell_ding3.wav",
+        "bell_ding4.wav"
+      ]
+    },
+    {
+      "id": "earth",
+      "page": "earth-element-magic-spell",
+      "author": "qubodup",
+      "get": [
+        "Earth%20Element%20Magic%20Spell_3.ogg"
+      ]
+    },
+    {
+      "id": "park",
+      "page": "park-ambiences",
+      "author": "Thimras",
+      "get": [
+        "park_ambience_birds.wav",
+        "park_ambience_river.wav",
+        "park_ambience_wind.wav"
+      ]
+    },
+    {
+      "id": "crow",
+      "page": "crow-caw",
+      "author": "zeroisnotnull",
+      "get": [
+        "crow_caw.wav"
+      ]
+    },
+    {
+      "id": "crow2",
+      "page": "crow",
+      "author": "fvcalderan",
+      "get": [
+        "crow_0.ogg"
+      ]
+    },
+    {
+      "id": "birds",
+      "page": "ambient-bird-sounds",
+      "author": "isaiah658",
+      "get": [
+        "birds-isaiah658_0.ogg"
+      ]
+    },
+    {
+      "id": "chirps",
+      "page": "bird-chirping-sounds",
+      "author": "syncopika",
+      "get": [
+        "birdchirping071414.wav"
+      ]
+    },
+    {
+      "id": "windloop",
+      "page": "wind-whoosh-loop",
+      "author": "SketchMan3",
+      "get": [
+        "wind%20woosh%20loop.ogg"
+      ]
+    },
+    {
+      "id": "crickets",
+      "page": "crickets-ambient-noise-loopable",
+      "author": "Wolfgang_",
+      "get": [
+        "crickets_1.mp3"
+      ]
+    },
+    {
+      "id": "fireplace",
+      "page": "fireplace-sound-loop",
+      "author": "PagDev",
+      "get": [
+        "fire.wav"
+      ]
+    },
+    {
+      "id": "battle",
+      "page": "battle-sound-effects",
+      "author": "Ogrebane",
+      "get": [
+        "battle_sound_effects_0.zip"
+      ]
+    }
+  ],
+  "sha256": {
+    "100-CC0-SFX_0.zip": "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706",
+    "80-CC0-RPG-SFX_0.zip": "1c2f06ff4e8563b5b8b745b23cf213c1474142a69bb82bd8f5e10d9b3f7a7bbd",
+    "UI_SFX_Set.zip": "66026b9e39859b85964dbb3ee7a2d1fc46a6a406bb3e97c8b0defee0e25fb369",
+    "RPGsounds_Kenney.zip": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231",
+    "sfx_breaking_and_falling.zip": "e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451",
+    "80-CC0-creature-SFX_0.zip": "5d4002eea42f278e76543bb36e8ddd2cb978588a13271984191d8228f5d26768",
+    "water-splash-slime-sfx.zip": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba",
+    "sfx_loops.zip": "9c013474c7e56192a0d1b2840535a1e1d8b93166948d4a9f7136bb6c3d5421cd",
+    "100-CC0-wood-metal-SFX.zip": "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878",
+    "%5Bkdd%5DDifferentSteps_0.zip": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+    "corsica_s-walking_in_snow.7z": "206306b51f8eeedf82043d6628174ec8ff9b16230dffb5192a5c74688e62abd4",
+    "qubodup-rustle.7z": "c5d7458085e9b208009388b832184bddc0045482f6fa67a1eb6ea09335bb7a43",
+    "swishes.zip": "7980215241b739a787dcf26f660ce510bb237900968789395a86911619795693",
+    "freeze.wav": "dc16da845f18f88885db4584205a4ad9b84a8da6e377b79d4511b366cc8631f1",
+    "IceShatters_0.zip": "b84ea396fac1af183dd2cb205a01edaa94b493ffb36965eafe59912e41cf9eb7",
+    "wolf_monster_6.mp3": "ae5fe120c3e6e39f77af6f340e0ca2a93b27eb62884959e47eae9357c3556252",
+    "rpg_sound_pack.zip": "f80754a9c04854e30c9da89d0186540ad097309d98b41387b6e83029e2601421",
+    "flame_0.ogg": "c1eaafba3746374c68c30dc8b7ec895dac0e1e66064522f03340dc9b2da4a2cd",
+    "magical_1_0.ogg": "119f9061a566c72c1c58444b03f8685b833079ef268dda02fe742eb34d3bc68f",
+    "magical_2.ogg": "84a70f63f3f21e5ba4a48285b760a663d422ad3feddba2f3cbadd94b76cdc52e",
+    "magical_3.ogg": "9fac648a1de869cf9ca2f4b3f1cd47f1766a3ee9d2fdec45831234401d7b2392",
+    "magical_4.ogg": "b7862d109b4013dfb2a389a10f8917203beb0efc458444bc5a1b8ada605cc118",
+    "magical_5.ogg": "69aaaaed729cacb518005a5d24074196db3c5fffc0ed2cd01ad864fbed4a62be",
+    "magical_6_0.ogg": "0a18ee3460cf3fd79c3771bbf94c20c26d34b65ab60d0b0e15694ffcad815955",
+    "magical_7_0.ogg": "2817da4f5df69ff993baffd6594a2f2a069f85ee2a02019f97db2246e350a76b",
+    "electricspell.ogg": "c1c3fa48c7c209f8b8abc7423b3bd3f17dc489af3c4a92eb1fa20fe2adc447dc",
+    "electricspell2.ogg": "5fcb8824064d9dba2e3880d439a44b798ecdc2a58041cd028f094d774302a9a1",
+    "healing.ogg": "4600822379d18992e9f526b718395dc752821b6218ca5728fb2d5ea9cf774c6d",
+    "teleport.ogg": "dc4e4d1ca3fff8b2a849df80cc38393abec833987ca9315c82d89738f60e7176",
+    "bell_ding1.wav": "8ce40f49cd211125303df59db0da4fe911e8b2f34d3847011b15137c6b5850de",
+    "bell_ding2.wav": "e4a764a1e0a6284f5a5ec80caf3d44c76d3ff8db17ddab8b42abb6b143e83529",
+    "bell_ding3.wav": "99b9cdb7b9536c97c6738f1e0762cc40a3e7ef81bc774b0b6e0322aa70c96434",
+    "bell_ding4.wav": "b06e837aa5e5b626eba32ad87264b577164e2eab3b9180a955345d06197b6876",
+    "Earth%20Element%20Magic%20Spell_3.ogg": "8cd4f45a8e0ddeee0b9f9f576a560e4cd25b5533b555ee9968c554c2d0d3494f",
+    "crow_0.ogg": "06bbdf748798ae303ed35be76f15feae95a0fba98f3e2c802bc6ed30e978cd11",
+    "crow_caw.wav": "bba22883209b435905471d057160f1badae59b89a62e9a8b3199d7e327b17339",
+    "birds-isaiah658_0.ogg": "359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f",
+    "wind%20woosh%20loop.ogg": "0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac",
+    "birdchirping071414.wav": "bc6e28bd823b653b2abf3384d4147718603af6bcd98e26166345df71a61eeb08",
+    "crickets_1.mp3": "5b5bd1f744087888c5623543c3ff80be9c2ce106093993e7c8a8492b0280b2c0",
+    "battle_sound_effects_0.zip": "44e3d26b2378d2eb3a4f28b4c5cbc71908ad13c7389038348dbe9b8cde4f4c05",
+    "fire.wav": "85ca0cc60d0c037fff8b185e31ad1fcdbda6ce45eee17c3ee1318d1b8f59e330",
+    "park_ambience_birds.wav": "dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af",
+    "park_ambience_river.wav": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf",
+    "park_ambience_wind.wav": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a"
+  }
+}

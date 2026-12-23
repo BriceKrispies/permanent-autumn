@@ -1,0 +1,2213 @@
+{
+ "achievement": {
+  "bus": "interface",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "achievement_1.ogg"
+  ]
+ },
+ "ally": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.2,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ally_1.ogg"
+  ]
+ },
+ "ally_fox": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.3,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ally_fox_1.ogg",
+   "ally_fox_2.ogg"
+  ]
+ },
+ "ally_hound": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.3,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ally_hound_1.ogg",
+   "ally_hound_2.ogg"
+  ]
+ },
+ "arena_seal": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 200,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "arena_seal_1.ogg"
+  ]
+ },
+ "beast_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 70,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "beast_attack_1.ogg",
+   "beast_attack_2.ogg",
+   "beast_attack_3.ogg"
+  ]
+ },
+ "beast_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 70,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "beast_die_1.ogg",
+   "beast_die_2.ogg"
+  ]
+ },
+ "beast_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 56.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "beast_hurt_1.ogg",
+   "beast_hurt_2.ogg"
+  ]
+ },
+ "beast_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 49.0,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "beast_idle_1.ogg",
+   "beast_idle_2.ogg"
+  ]
+ },
+ "bell_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "bell_attack_1.ogg",
+   "bell_attack_2.ogg"
+  ]
+ },
+ "bell_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "bell_die_1.ogg"
+  ]
+ },
+ "bell_far": {
+  "bus": "ambience",
+  "gain": 0.5,
+  "reach": 400,
+  "limit": 1,
+  "gap": 4.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bell_far_1.ogg"
+  ]
+ },
+ "bell_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "bell_hurt_1.ogg",
+   "bell_hurt_2.ogg"
+  ]
+ },
+ "bell_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "bell_idle_1.ogg"
+  ]
+ },
+ "bird_call": {
+  "bus": "ambience",
+  "gain": 0.35,
+  "reach": 70,
+  "limit": 2,
+  "gap": 2.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bird_call_1.ogg",
+   "bird_call_2.ogg",
+   "bird_call_3.ogg",
+   "bird_call_4.ogg"
+  ]
+ },
+ "birds_day": {
+  "bus": "ambience",
+  "gain": 0.32,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "birds_day_1.ogg"
+  ]
+ },
+ "block": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.06,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "block_1.ogg",
+   "block_2.ogg"
+  ]
+ },
+ "bloom": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bloom_1.ogg"
+  ]
+ },
+ "blow": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "blow_1.ogg",
+   "blow_2.ogg"
+  ]
+ },
+ "boom": {
+  "bus": "effects",
+  "gain": 0.95,
+  "reach": 80,
+  "limit": 5,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_1.ogg",
+   "boom_2.ogg"
+  ]
+ },
+ "boom_fire": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 80,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_fire_1.ogg",
+   "boom_fire_2.ogg"
+  ]
+ },
+ "boom_frost": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 70,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_frost_1.ogg",
+   "boom_frost_2.ogg"
+  ]
+ },
+ "boom_nature": {
+  "bus": "effects",
+  "gain": 0.75,
+  "reach": 60,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_nature_1.ogg",
+   "boom_nature_2.ogg"
+  ]
+ },
+ "boom_poison": {
+  "bus": "effects",
+  "gain": 0.75,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_poison_1.ogg",
+   "boom_poison_2.ogg"
+  ]
+ },
+ "boom_sound": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 90,
+  "limit": 4,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_sound_1.ogg",
+   "boom_sound_2.ogg"
+  ]
+ },
+ "boom_wind": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 60,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boom_wind_1.ogg"
+  ]
+ },
+ "boss_attack": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 160,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "boss_attack_1.ogg",
+   "boss_attack_2.ogg",
+   "boss_attack_3.ogg"
+  ]
+ },
+ "boss_die": {
+  "bus": "effects",
+  "gain": 1.1,
+  "reach": 160,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "boss_die_1.ogg"
+  ]
+ },
+ "boss_hurt": {
+  "bus": "effects",
+  "gain": 0.75,
+  "reach": 128.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "boss_hurt_1.ogg",
+   "boss_hurt_2.ogg"
+  ]
+ },
+ "boss_phase": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 300,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boss_phase_1.ogg"
+  ]
+ },
+ "boss_roar": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 300,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "boss_roar_1.ogg"
+  ]
+ },
+ "bow_draw": {
+  "bus": "effects",
+  "gain": 0.45,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bow_draw_1.ogg",
+   "bow_draw_2.ogg"
+  ]
+ },
+ "bow_heavy": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bow_heavy_1.ogg"
+  ]
+ },
+ "bow_shot": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "bow_shot_1.ogg",
+   "bow_shot_2.ogg",
+   "bow_shot_3.ogg"
+  ]
+ },
+ "branch_creak": {
+  "bus": "ambience",
+  "gain": 0.35,
+  "reach": 50,
+  "limit": 1,
+  "gap": 2.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "branch_creak_1.ogg",
+   "branch_creak_2.ogg",
+   "branch_creak_3.ogg"
+  ]
+ },
+ "breakable": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "breakable_1.ogg",
+   "breakable_2.ogg"
+  ]
+ },
+ "bubbling": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 18,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "bubbling_1.ogg"
+  ]
+ },
+ "bug_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "bug_attack_1.ogg",
+   "bug_attack_2.ogg",
+   "bug_attack_3.ogg"
+  ]
+ },
+ "bug_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "bug_die_1.ogg",
+   "bug_die_2.ogg"
+  ]
+ },
+ "bug_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "bug_hurt_1.ogg",
+   "bug_hurt_2.ogg"
+  ]
+ },
+ "bug_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "bug_idle_1.ogg",
+   "bug_idle_2.ogg"
+  ]
+ },
+ "charge": {
+  "bus": "effects",
+  "gain": 0.22,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "charge_1.ogg"
+  ]
+ },
+ "chest": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "chest_1.ogg"
+  ]
+ },
+ "chest_large": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "chest_large_1.ogg"
+  ]
+ },
+ "coin": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.06,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "coin_1.ogg",
+   "coin_2.ogg",
+   "coin_3.ogg"
+  ]
+ },
+ "coins_spent": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "coins_spent_1.ogg"
+  ]
+ },
+ "cold_drone": {
+  "bus": "ambience",
+  "gain": 0.3,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "cold_drone_1.ogg"
+  ]
+ },
+ "crescent": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "crescent_1.ogg"
+  ]
+ },
+ "crickets": {
+  "bus": "ambience",
+  "gain": 0.16,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "crickets_1.ogg"
+  ]
+ },
+ "crow_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "crow_attack_1.ogg",
+   "crow_attack_2.ogg",
+   "crow_attack_3.ogg"
+  ]
+ },
+ "crow_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "crow_die_1.ogg",
+   "crow_die_2.ogg"
+  ]
+ },
+ "crow_far": {
+  "bus": "ambience",
+  "gain": 0.5,
+  "reach": 90,
+  "limit": 1,
+  "gap": 3.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "crow_far_1.ogg",
+   "crow_far_2.ogg"
+  ]
+ },
+ "crow_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "crow_hurt_1.ogg",
+   "crow_hurt_2.ogg"
+  ]
+ },
+ "crow_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "crow_idle_1.ogg",
+   "crow_idle_2.ogg"
+  ]
+ },
+ "crow_send": {
+  "bus": "effects",
+  "gain": 0.55,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "crow_send_1.ogg",
+   "crow_send_2.ogg",
+   "crow_send_3.ogg"
+  ]
+ },
+ "dash_burrow": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "dash_burrow_1.ogg"
+  ]
+ },
+ "dash_flock": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "dash_flock_1.ogg"
+  ]
+ },
+ "dash_furrow": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "dash_furrow_1.ogg"
+  ]
+ },
+ "dash_leap": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "dash_leap_1.ogg"
+  ]
+ },
+ "dash_run": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "dash_run_1.ogg"
+  ]
+ },
+ "denied": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.2,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "denied_1.ogg"
+  ]
+ },
+ "die": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "die_1.ogg"
+  ]
+ },
+ "elite": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 80,
+  "limit": 1,
+  "gap": 1.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "elite_1.ogg"
+  ]
+ },
+ "enemy_shot": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "enemy_shot_1.ogg",
+   "enemy_shot_2.ogg"
+  ]
+ },
+ "enemy_shot_magic": {
+  "bus": "effects",
+  "gain": 0.55,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.06,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "enemy_shot_magic_1.ogg",
+   "enemy_shot_magic_2.ogg"
+  ]
+ },
+ "exit_open": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 200,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "exit_open_1.ogg"
+  ]
+ },
+ "field_open": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.2,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "field_open_1.ogg"
+  ]
+ },
+ "fire_burning": {
+  "bus": "effects",
+  "gain": 0.45,
+  "reach": 22,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "fire_burning_1.ogg"
+  ]
+ },
+ "fly_by": {
+  "bus": "effects",
+  "gain": 0.12,
+  "reach": 9,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "fly_by_1.ogg"
+  ]
+ },
+ "forest_deep": {
+  "bus": "ambience",
+  "gain": 0.35,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "forest_deep_1.ogg"
+  ]
+ },
+ "golem_attack": {
+  "bus": "effects",
+  "gain": 0.85,
+  "reach": 75,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "golem_attack_1.ogg",
+   "golem_attack_2.ogg",
+   "golem_attack_3.ogg"
+  ]
+ },
+ "golem_die": {
+  "bus": "effects",
+  "gain": 0.935,
+  "reach": 75,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "golem_die_1.ogg",
+   "golem_die_2.ogg"
+  ]
+ },
+ "golem_hurt": {
+  "bus": "effects",
+  "gain": 0.6375,
+  "reach": 60.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "golem_hurt_1.ogg",
+   "golem_hurt_2.ogg"
+  ]
+ },
+ "golem_idle": {
+  "bus": "effects",
+  "gain": 0.4675,
+  "reach": 52.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "golem_idle_1.ogg",
+   "golem_idle_2.ogg"
+  ]
+ },
+ "great_bell": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 600,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.0,
+  "looped": false,
+  "files": [
+   "great_bell_1.ogg"
+  ]
+ },
+ "harvest_storm": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 80,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "harvest_storm_1.ogg"
+  ]
+ },
+ "heal": {
+  "bus": "effects",
+  "gain": 0.35,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.5,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "heal_1.ogg"
+  ]
+ },
+ "heartbeat": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.5,
+  "vary": 0.0,
+  "looped": false,
+  "files": [
+   "heartbeat_1.ogg"
+  ]
+ },
+ "hearth": {
+  "bus": "ambience",
+  "gain": 0.8,
+  "reach": 16,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "hearth_1.ogg"
+  ]
+ },
+ "heavy_step": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 50,
+  "limit": 4,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "heavy_step_1.ogg",
+   "heavy_step_2.ogg",
+   "heavy_step_3.ogg"
+  ]
+ },
+ "hit_critical": {
+  "bus": "effects",
+  "gain": 0.85,
+  "reach": 45.0,
+  "limit": 3,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "hit_critical_1.ogg",
+   "hit_critical_2.ogg"
+  ]
+ },
+ "hit_flesh": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 6,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "hit_flesh_1.ogg",
+   "hit_flesh_2.ogg",
+   "hit_flesh_3.ogg",
+   "hit_flesh_4.ogg"
+  ]
+ },
+ "hit_wood": {
+  "bus": "effects",
+  "gain": 0.55,
+  "reach": 45.0,
+  "limit": 6,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "hit_wood_1.ogg",
+   "hit_wood_2.ogg",
+   "hit_wood_3.ogg"
+  ]
+ },
+ "hurt": {
+  "bus": "effects",
+  "gain": 0.85,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "hurt_1.ogg",
+   "hurt_2.ogg",
+   "hurt_3.ogg"
+  ]
+ },
+ "hurt_shield": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "hurt_shield_1.ogg"
+  ]
+ },
+ "ice_far": {
+  "bus": "ambience",
+  "gain": 0.35,
+  "reach": 90,
+  "limit": 1,
+  "gap": 3.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ice_far_1.ogg",
+   "ice_far_2.ogg"
+  ]
+ },
+ "item_common": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "item_common_1.ogg"
+  ]
+ },
+ "item_legendary": {
+  "bus": "effects",
+  "gain": 0.95,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "item_legendary_1.ogg"
+  ]
+ },
+ "item_rare": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "item_rare_1.ogg"
+  ]
+ },
+ "item_trigger": {
+  "bus": "effects",
+  "gain": 0.25,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.25,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "item_trigger_1.ogg",
+   "item_trigger_2.ogg"
+  ]
+ },
+ "item_uncommon": {
+  "bus": "effects",
+  "gain": 0.75,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "item_uncommon_1.ogg"
+  ]
+ },
+ "jump": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "jump_1.ogg",
+   "jump_2.ogg",
+   "jump_3.ogg"
+  ]
+ },
+ "jump_air": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "jump_air_1.ogg",
+   "jump_air_2.ogg"
+  ]
+ },
+ "kill": {
+  "bus": "effects",
+  "gain": 0.45,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "kill_1.ogg",
+   "kill_2.ogg"
+  ]
+ },
+ "land_hard": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "land_hard_1.ogg",
+   "land_hard_2.ogg"
+  ]
+ },
+ "land_soft": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "land_soft_1.ogg",
+   "land_soft_2.ogg"
+  ]
+ },
+ "leaves_gust": {
+  "bus": "ambience",
+  "gain": 0.42,
+  "reach": 45,
+  "limit": 2,
+  "gap": 1.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "leaves_gust_1.ogg",
+   "leaves_gust_2.ogg",
+   "leaves_gust_3.ogg"
+  ]
+ },
+ "lever": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 70,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "lever_1.ogg"
+  ]
+ },
+ "light_step": {
+  "bus": "effects",
+  "gain": 0.24,
+  "reach": 20,
+  "limit": 5,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "light_step_1.ogg",
+   "light_step_2.ogg",
+   "light_step_3.ogg"
+  ]
+ },
+ "lightning": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 3,
+  "gap": 0.07,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "lightning_1.ogg",
+   "lightning_2.ogg"
+  ]
+ },
+ "merchant": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "merchant_1.ogg"
+  ]
+ },
+ "metal_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "metal_attack_1.ogg",
+   "metal_attack_2.ogg"
+  ]
+ },
+ "metal_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "metal_die_1.ogg",
+   "metal_die_2.ogg"
+  ]
+ },
+ "metal_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "metal_hurt_1.ogg",
+   "metal_hurt_2.ogg",
+   "metal_hurt_3.ogg"
+  ]
+ },
+ "metal_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "metal_idle_1.ogg",
+   "metal_idle_2.ogg"
+  ]
+ },
+ "metal_step": {
+  "bus": "effects",
+  "gain": 0.36,
+  "reach": 26,
+  "limit": 4,
+  "gap": 0.08,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "metal_step_1.ogg",
+   "metal_step_2.ogg"
+  ]
+ },
+ "mill": {
+  "bus": "ambience",
+  "gain": 0.8,
+  "reach": 60,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "mill_1.ogg"
+  ]
+ },
+ "mill_creak": {
+  "bus": "ambience",
+  "gain": 0.5,
+  "reach": 60,
+  "limit": 1,
+  "gap": 1.5,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "mill_creak_1.ogg",
+   "mill_creak_2.ogg",
+   "mill_creak_3.ogg"
+  ]
+ },
+ "monk_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "monk_attack_1.ogg",
+   "monk_attack_2.ogg"
+  ]
+ },
+ "monk_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "monk_die_1.ogg"
+  ]
+ },
+ "monk_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "monk_hurt_1.ogg",
+   "monk_hurt_2.ogg"
+  ]
+ },
+ "monk_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "monk_idle_1.ogg"
+  ]
+ },
+ "objective_done": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "objective_done_1.ogg"
+  ]
+ },
+ "objective_run": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 40,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "objective_run_1.ogg"
+  ]
+ },
+ "pick_heal": {
+  "bus": "effects",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "pick_heal_1.ogg"
+  ]
+ },
+ "puppet_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "puppet_attack_1.ogg",
+   "puppet_attack_2.ogg",
+   "puppet_attack_3.ogg"
+  ]
+ },
+ "puppet_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "puppet_die_1.ogg",
+   "puppet_die_2.ogg"
+  ]
+ },
+ "puppet_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "puppet_hurt_1.ogg",
+   "puppet_hurt_2.ogg"
+  ]
+ },
+ "puppet_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "puppet_idle_1.ogg",
+   "puppet_idle_2.ogg"
+  ]
+ },
+ "ready": {
+  "bus": "effects",
+  "gain": 0.35,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ready_1.ogg"
+  ]
+ },
+ "rise": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.08,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "rise_1.ogg",
+   "rise_2.ogg"
+  ]
+ },
+ "roots": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "roots_1.ogg"
+  ]
+ },
+ "secret": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "secret_1.ogg"
+  ]
+ },
+ "shield_break": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "shield_break_1.ogg"
+  ]
+ },
+ "shot_seed": {
+  "bus": "effects",
+  "gain": 0.55,
+  "reach": 45.0,
+  "limit": 5,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "shot_seed_1.ogg",
+   "shot_seed_2.ogg",
+   "shot_seed_3.ogg",
+   "shot_seed_4.ogg"
+  ]
+ },
+ "shot_thorns": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "shot_thorns_1.ogg"
+  ]
+ },
+ "shrine": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 70,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "shrine_1.ogg"
+  ]
+ },
+ "spared": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "spared_1.ogg"
+  ]
+ },
+ "spirit_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "spirit_attack_1.ogg",
+   "spirit_attack_2.ogg",
+   "spirit_attack_3.ogg"
+  ]
+ },
+ "spirit_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "spirit_die_1.ogg",
+   "spirit_die_2.ogg"
+  ]
+ },
+ "spirit_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "spirit_hurt_1.ogg",
+   "spirit_hurt_2.ogg"
+  ]
+ },
+ "spirit_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "spirit_idle_1.ogg",
+   "spirit_idle_2.ogg"
+  ]
+ },
+ "stagger": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.1,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "stagger_1.ogg"
+  ]
+ },
+ "status_burn": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.15,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "status_burn_1.ogg",
+   "status_burn_2.ogg"
+  ]
+ },
+ "status_frost": {
+  "bus": "effects",
+  "gain": 0.35,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.15,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "status_frost_1.ogg",
+   "status_frost_2.ogg"
+  ]
+ },
+ "status_other": {
+  "bus": "effects",
+  "gain": 0.3,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.2,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "status_other_1.ogg"
+  ]
+ },
+ "status_poison": {
+  "bus": "effects",
+  "gain": 0.4,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.15,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "status_poison_1.ogg",
+   "status_poison_2.ogg"
+  ]
+ },
+ "step_dirt": {
+  "bus": "effects",
+  "gain": 0.34,
+  "reach": 22,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_dirt_1.ogg",
+   "step_dirt_2.ogg",
+   "step_dirt_3.ogg"
+  ]
+ },
+ "step_grass": {
+  "bus": "effects",
+  "gain": 0.3,
+  "reach": 22,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_grass_1.ogg",
+   "step_grass_2.ogg",
+   "step_grass_3.ogg",
+   "step_grass_4.ogg",
+   "step_grass_5.ogg"
+  ]
+ },
+ "step_leaves": {
+  "bus": "effects",
+  "gain": 0.36,
+  "reach": 24,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_leaves_1.ogg",
+   "step_leaves_2.ogg",
+   "step_leaves_3.ogg",
+   "step_leaves_4.ogg"
+  ]
+ },
+ "step_snow": {
+  "bus": "effects",
+  "gain": 0.34,
+  "reach": 22,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_snow_1.ogg",
+   "step_snow_2.ogg",
+   "step_snow_3.ogg",
+   "step_snow_4.ogg",
+   "step_snow_5.ogg",
+   "step_snow_6.ogg"
+  ]
+ },
+ "step_stone": {
+  "bus": "effects",
+  "gain": 0.36,
+  "reach": 26,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_stone_1.ogg",
+   "step_stone_2.ogg",
+   "step_stone_3.ogg",
+   "step_stone_4.ogg",
+   "step_stone_5.ogg",
+   "step_stone_6.ogg"
+  ]
+ },
+ "step_wet": {
+  "bus": "effects",
+  "gain": 0.34,
+  "reach": 26,
+  "limit": 4,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "step_wet_1.ogg",
+   "step_wet_2.ogg",
+   "step_wet_3.ogg",
+   "step_wet_4.ogg",
+   "step_wet_5.ogg"
+  ]
+ },
+ "straw_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "straw_attack_1.ogg",
+   "straw_attack_2.ogg",
+   "straw_attack_3.ogg"
+  ]
+ },
+ "straw_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "straw_die_1.ogg",
+   "straw_die_2.ogg"
+  ]
+ },
+ "straw_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "straw_hurt_1.ogg",
+   "straw_hurt_2.ogg"
+  ]
+ },
+ "straw_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "straw_idle_1.ogg",
+   "straw_idle_2.ogg"
+  ]
+ },
+ "stream": {
+  "bus": "ambience",
+  "gain": 0.75,
+  "reach": 38,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "stream_1.ogg"
+  ]
+ },
+ "swing_scythe": {
+  "bus": "effects",
+  "gain": 0.75,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.08,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "swing_scythe_1.ogg",
+   "swing_scythe_2.ogg",
+   "swing_scythe_3.ogg"
+  ]
+ },
+ "terror": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 80,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "terror_1.ogg"
+  ]
+ },
+ "transform": {
+  "bus": "effects",
+  "gain": 0.9,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "transform_1.ogg"
+  ]
+ },
+ "ui_adjust": {
+  "bus": "interface",
+  "gain": 0.35,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.05,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_adjust_1.ogg",
+   "ui_adjust_2.ogg"
+  ]
+ },
+ "ui_close": {
+  "bus": "interface",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_close_1.ogg"
+  ]
+ },
+ "ui_move": {
+  "bus": "interface",
+  "gain": 0.3,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_move_1.ogg",
+   "ui_move_2.ogg"
+  ]
+ },
+ "ui_open": {
+  "bus": "interface",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_open_1.ogg",
+   "ui_open_2.ogg"
+  ]
+ },
+ "ui_page": {
+  "bus": "interface",
+  "gain": 0.45,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_page_1.ogg",
+   "ui_page_2.ogg"
+  ]
+ },
+ "ui_press": {
+  "bus": "interface",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "ui_press_1.ogg",
+   "ui_press_2.ogg"
+  ]
+ },
+ "victory": {
+  "bus": "effects",
+  "gain": 1.0,
+  "reach": 45.0,
+  "limit": 1,
+  "gap": 0.03,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "victory_1.ogg"
+  ]
+ },
+ "vortex": {
+  "bus": "effects",
+  "gain": 0.8,
+  "reach": 35,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "vortex_1.ogg"
+  ]
+ },
+ "weak_point": {
+  "bus": "effects",
+  "gain": 0.6,
+  "reach": 45.0,
+  "limit": 2,
+  "gap": 0.08,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "weak_point_1.ogg"
+  ]
+ },
+ "wind_field": {
+  "bus": "ambience",
+  "gain": 0.5,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "wind_field_1.ogg"
+  ]
+ },
+ "wind_high": {
+  "bus": "ambience",
+  "gain": 0.55,
+  "reach": 45.0,
+  "limit": 4,
+  "gap": 0.03,
+  "vary": 0,
+  "looped": true,
+  "files": [
+   "wind_high_1.ogg"
+  ]
+ },
+ "wings": {
+  "bus": "effects",
+  "gain": 0.26,
+  "reach": 22,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "wings_1.ogg",
+   "wings_2.ogg"
+  ]
+ },
+ "wolf_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 70,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "wolf_attack_1.ogg",
+   "wolf_attack_2.ogg",
+   "wolf_attack_3.ogg"
+  ]
+ },
+ "wolf_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 70,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "wolf_die_1.ogg",
+   "wolf_die_2.ogg"
+  ]
+ },
+ "wolf_far": {
+  "bus": "ambience",
+  "gain": 0.45,
+  "reach": 140,
+  "limit": 1,
+  "gap": 8.0,
+  "vary": 0.06,
+  "looped": false,
+  "files": [
+   "wolf_far_1.ogg"
+  ]
+ },
+ "wolf_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 56.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "wolf_hurt_1.ogg",
+   "wolf_hurt_2.ogg",
+   "wolf_hurt_3.ogg"
+  ]
+ },
+ "wolf_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 49.0,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "wolf_idle_1.ogg",
+   "wolf_idle_2.ogg"
+  ]
+ },
+ "wood_attack": {
+  "bus": "effects",
+  "gain": 0.7,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.12,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "wood_attack_1.ogg",
+   "wood_attack_2.ogg"
+  ]
+ },
+ "wood_die": {
+  "bus": "effects",
+  "gain": 0.77,
+  "reach": 55,
+  "limit": 3,
+  "gap": 0.05,
+  "vary": 0.1,
+  "looped": false,
+  "files": [
+   "wood_die_1.ogg",
+   "wood_die_2.ogg"
+  ]
+ },
+ "wood_hurt": {
+  "bus": "effects",
+  "gain": 0.5249999999999999,
+  "reach": 44.0,
+  "limit": 2,
+  "gap": 0.12,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "wood_hurt_1.ogg",
+   "wood_hurt_2.ogg"
+  ]
+ },
+ "wood_idle": {
+  "bus": "effects",
+  "gain": 0.385,
+  "reach": 38.5,
+  "limit": 2,
+  "gap": 0.6,
+  "vary": 0.12,
+  "looped": false,
+  "files": [
+   "wood_idle_1.ogg",
+   "wood_idle_2.ogg"
+  ]
+ }
+}

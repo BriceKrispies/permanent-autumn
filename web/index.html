@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permanent Autumn</title>
+<meta name="description" content="A first-person roguelike in an autumn that never ends. Plays in the browser with WebGPU.">
+<link rel="icon" href="icon.png">
+<style>
+@font-face { font-family: Title; src: url(title.ttf); font-display: swap; }
+@font-face { font-family: Body; src: url(body.ttf); font-display: swap; }
+:root { --ink: #181a2c; --cream: #f3e3c3; --red: #b5341f; --gold: #e2a33a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ink); color: var(--cream); font: 1.125rem/1.5 Body, Georgia, serif; }
+canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; visibility: hidden; }
+.playing canvas { visibility: visible; }
+.playing { overflow: hidden; }
+.playing main { display: none; }
+main { position: relative; min-height: 100%; display: grid; align-content: end; padding: clamp(1.25rem, 5vw, 4rem);
+  background: linear-gradient(to top, var(--ink) 12%, #181a2ccc 45%, #181a2c00 80%), url(view.jpg) center top / cover no-repeat; }
+h1 { font: 400 clamp(2.75rem, 9vw, 6.5rem)/0.95 Title, Georgia, serif; margin: 34vh 0 .75rem; text-wrap: balance; }
+p { max-width: 36em; margin: 0 0 1.5rem; }
+button { font: inherit; font-size: 1.375rem; color: var(--cream); background: var(--red); border: 2px solid var(--cream); padding: .6rem 2.2rem; cursor: pointer; }
+button:hover:not(:disabled) { background: #cf4227; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .75; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-bottom: 1.5rem; }
+progress { width: min(20rem, 60vw); height: .75rem; accent-color: var(--gold); }
+[hidden] { display: none; }
+#problem { border-left: 4px solid var(--red); padding-left: 1rem; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .25rem 2rem; margin: 0 0 1.5rem; max-width: 58rem; padding: 0; }
+dl div { display: flex; gap: .75rem; }
+dt { color: var(--gold); min-width: 8.5rem; } dd { margin: 0; }
+small a { color: inherit; } small { font-size: 1rem; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Permanent Autumn, the game"></canvas>
+<main>
+  <h1>Permanent Autumn</h1>
+  <p>The harvest never ends here. Walk its roads, gather what grows strange, and wake what guards each valley. Every run is laid out anew.</p>
+  <div class="row">
+    <button id="begin">Play</button>
+    <span id="wait" hidden><progress id="bar" max="1" value="0"></progress> <span id="step" role="status"></span></span>
+  </div>
+  <p id="problem" role="alert" hidden></p>
+  <dl>
+    <div><dt>W A S D</dt><dd>walk</dd></div>
+    <div><dt>Space, C</dt><dd>jump, sprint</dd></div>
+    <div><dt>Mouse buttons</dt><dd>attack</dd></div>
+    <div><dt>Q, E, Shift, R</dt><dd>abilities</dd></div>
+    <div><dt>F</dt><dd>use, open, hold</dd></div>
+    <div><dt>Tab, Esc</dt><dd>satchel, pause</dd></div>
+  </dl>
+  <small>Needs a computer with a graphics card, and a browser with WebGPU. The download is about SIZE MB. Runs are saved in this browser.
+  <a href="https://github.com/BriceKrispies/permanent-autumn">Source, MIT licence</a>. <a href="credits.txt">Credits</a>, <a href="libraries.txt">libraries</a>.</small>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const DATA = "PACK", BYTES = +"LENGTH";
+
+function fail(text) {
+  document.body.classList.remove("playing");
+  $("wait").hidden = true;
+  $("begin").disabled = false;
+  $("problem").textContent = text;
+  $("problem").hidden = false;
+}
+
+// Counts what arrives, then unpacks it.
+async function fetchPack() {
+  const r = await fetch(DATA);
+  if (!r.ok) throw new Error(`The game's data could not be fetched (${r.status}). Try again.`);
+  let got = 0;
+  const count = new TransformStream({ transform(chunk, c) {
+    got += chunk.length;
+    $("bar").value = got / BYTES;
+    $("step").textContent = `${(got / 1e6).toFixed(0)} of ${(BYTES / 1e6).toFixed(0)} MB`;
+    c.enqueue(chunk);
+  }});
+  const s = r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+
+$("begin").addEventListener("click", async () => {
+  $("problem").hidden = true;
+  if (!navigator.gpu) return fail("This browser does not offer WebGPU, which the game draws with. A current Chrome or Edge on a computer has it; so do recent versions of Safari and Firefox on some systems.");
+  $("begin").disabled = true;
+  $("wait").hidden = false;
+  try {
+    const [module, pack] = await Promise.all([import("./CODE.js"), fetchPack()]);
+    await module.default({ module_or_path: "./CODE_bg.wasm" });
+    $("step").textContent = "Laying out the valley. This may take a moment.";
+    $("bar").removeAttribute("value");
+    await new Promise(r => setTimeout(r, 60));
+    document.body.classList.add("playing");
+    $("game").focus();
+    await module.play($("game"), pack);
+  } catch (e) {
+    console.error(e);
+    fail(typeof e === "string" ? `The game could not start: ${e}` : e.message);
+  }
+});
+addEventListener("contextmenu", e => { if (document.body.classList.contains("playing")) e.preventDefault(); });
+</script>
+</body>
+</html>

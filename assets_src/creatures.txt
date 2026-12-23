@@ -1,0 +1,212 @@
+Creatures for the artist: new ordinary enemies and bosses.
+
+One block per creature. The first line is the snake_case model name. Height and width are in metres, measured standing,
+with the body's widest span (the boss antlers and canopy are not counted in width). Attacks are listed by their index in
+the creature's attack list; the pose is what the creature does before the blow, so that it can be read in time.
+Materials follow the Cider Hill vocabulary: wood, straw, cloth, iron, bells, lanterns, feathers, bone. No gore.
+
+possessed_plough
+height 1.5, width 1.5
+Silhouette: a wooden plough frame standing on its share, with iron tines hanging down at the front and a long harrow
+behind. Its handles are raised like arms, and a tattered straw sack hangs from the beam.
+Materials: weathered oak frame, iron tines and share, straw sack, cloth ribbon on the handles.
+0 Stamp: the plough rears up on its handles, tines lifted high, then drops them into the ground.
+1 Harrow sweep: the harrow is dragged low and swung sideways across the path in front.
+
+harvest_wisp
+height 0.9, width 0.6
+Silhouette: a ball of warm light the size of a melon, with a tail of loose wheat ears trailing behind it. It has no face,
+only a bright seam where the light is thinnest.
+Materials: lantern glass, gold wheat ears, a fine feather tail.
+0 Dart: the wisp draws in tight, flares, and then points straight at the target before it shoots off.
+
+festival_puppet
+height 1.5, width 0.8
+Silhouette: a jointed wooden marionette in a bright motley coat, with a painted face, a peaked hat with bells, and long
+strings running up to nothing.
+Materials: lime wood and joints, painted cloth coat, brass bells on the hat, strings of linen thread.
+0 Strings: the puppet crouches with its strings taut, arms raised high, before leaping.
+1 Jig: the puppet spins on one heel with both arms flung wide.
+
+animated_mask
+height 1.4, width 0.8
+Silhouette: a large festival face of painted wood hanging in the air, with a wide mouth, a fringe of ribbon beneath,
+and two feathered horns.
+Materials: painted lime wood, gilded rims, feathers, red and green ribbon.
+0 Call the troupe: the mask tips back and opens its mouth wide, as if calling.
+1 Petal flurry: the mask turns to face the target and its cheeks puff out before it sprays petals.
+
+living_lantern
+height 1.2, width 0.7
+Silhouette: a paper lantern on a bamboo frame, rounded and ribbed, with a stubby handle on top and a small flame in its
+belly. Two bent wire arms hold it in the air.
+Materials: oiled paper, bamboo ribs, iron wire, a tallow flame.
+0 Ember toss: the lantern dips, its flame swells, and it flicks a spark out of the top.
+1 Lantern flare: the lantern hangs still while its flame flares tall through the paper.
+
+bread_golem
+height 2.5, width 1.8
+Silhouette: a broad hunched body of crusted loaves and dough, with a round head like a cottage loaf and two thick arms
+ending in fists of bread. Flour lies in the creases of its shoulders.
+Materials: baked crust and dough, flour, a sackcloth apron, iron straps holding the loaves together.
+0 Crust slam: both fists are raised overhead, held high before they come down on the ground.
+1 Floury fist: one arm is drawn back across the chest, and the fist sweeps out low.
+2 Proof: the body swells out, the arms held wide, and a cloud of flour rises off it.
+
+woodland_archer
+height 1.9, width 0.7
+Silhouette: a slim figure in a hooded leaf-green cloak, with a long bow held across the body and a quiver of feathered
+arrows on the back. The hood is pulled low over the face.
+Materials: felt and wool cloak, yew bow, feathered arrows, leather quiver, a brass buckle.
+0 Aimed shot: the bow is drawn back to the cheek, and the archer holds still for a beat before loosing.
+1 Volley: the bow is lifted high overhead, then drawn in a long pull to shoot three arrows.
+
+mushroom_creature
+height 1.2, width 1.2
+Silhouette: a toadstool-bodied creature, squat, with a wide red-and-cream cap spotted white and a stout stem split into
+short legs. Its cap sits low and wide over a small hunched shoulder.
+Materials: painted wood and felt, cream and red cap, moss at the base, root-fibre legs.
+0 Spore puff: the cap lifts and shudders, then breathes out a cloud of dust.
+1 Cap bash: the creature bends forward and the cap dips low toward the target.
+
+root_strangler
+height 1.2, width 1.0
+Silhouette: a knot of gnarled roots with a human-shaped trunk at the centre, coiled and hunched, with long root arms
+that end in curled tendrils. It is mostly buried; only the top half shows.
+Materials: weathered root wood, bark, moss, dried vine tendrils, dark earth.
+0 Burst up: the ground heaves in a visible ripple first, then the roots burst up from beneath.
+1 Grasp: the tendrils are reached forward low along the ground.
+
+bark_knight
+height 2.3, width 1.2
+Silhouette: a knight in plate formed of overlapping bark plates, helmed with a horned wooden crest, and carrying a
+long lance and a shield of bark. Its shoulders are thick with moss.
+Materials: bark plates, iron lance and rivets, leather straps, moss and lichen.
+0 Lance charge: the lance is lowered to the horizontal, and the knight leans into it.
+1 Bark ward: one arm rises and the bark plates ripple outward in a ring.
+2 Stand firm: the knight plants its feet and the shield lifts across its front.
+
+forest_spirit
+height 1.3, width 0.9
+Silhouette: a pale hooded shape that fades into mist at its base, with long sleeves that trail as leaves, and a
+hollow face lit from within. It hangs in the air with no visible legs.
+Materials: pale linen, silver-green leaves, lantern light inside, a bone-white mask.
+0 Spirit bolt: light gathers in one hand until it glows.
+1 Leaf ring: both arms spread wide, and the leaves gather into a circle around the body.
+
+thorn_beast
+height 1.4, width 1.6
+Silhouette: a heavy boar-like body with a long snout, tusks of bone, and a back covered in bramble thorns that grow out
+of its hide. Its legs are short and thick, and it stands low to the ground.
+Materials: bramble and thorn, bone tusks, coarse hide, dry leaves caught in the bristles.
+0 Bite: the head dips low and the jaws open to reveal the tusks.
+1 Thorn charge: the beast rears back, then lowers its head and bristles with thorns.
+2 Thorn volley: the flanks shake, and the thorns along its back stand up.
+
+abbey_sentinel
+height 2.4, width 1.2
+Silhouette: a tall figure of grey stone and iron, with a plate cuirass, a close-fitting helm, and a long halberd. Its
+shoulders carry a small bell on a chain.
+Materials: limestone plates, iron cuirass and helm, a brass bell, a halberd of iron and ash.
+0 Halberd sweep: the halberd is drawn back to the shoulder, and the body turns.
+1 Bell toll: the halberd is raised and then struck down into the flagstones.
+2 Bell guard: both arms raise a shield across the front of the body.
+
+animated_armor
+height 2.1, width 1.0
+Silhouette: an empty suit of plate armour standing upright, with a tall pointed helm, a round shield, and a spear held
+in one gauntlet. There is no face behind the visor; only a dark slit.
+Materials: riveted iron plate, a steel spear, a painted wooden shield, leather straps.
+0 Shield advance: the shield is raised high in front, and the armour leans forward behind it.
+1 Spear thrust: the spear is drawn back under the arm before it is driven forward.
+
+bell_spirit
+height 1.1, width 0.9
+Silhouette: a bronze bell with two small feathered wings and no clapper, hanging in the air with its rim turned
+outward. A band of engraved ringing lines runs round the lip.
+Materials: bronze bell, engraved rim, small feathers, faint sound lines of pale metal.
+0 Chime wave: the bell swings to one side, and its rim flashes.
+1 Peal of friends: the bell glows and the wings open wide.
+2 Dissonant peal: the bell rocks back and forth, sending out a wide, ragged ring of sound.
+
+frostbound_monk
+height 1.8, width 0.8
+Silhouette: a tall robed figure with a cowled hood and long sleeves, its robe stiff with rime, hands folded inside wide
+cuffs. A rosary of bone beads hangs from the waist.
+Materials: wool robe with frost on the folds, bone rosary, iron-grey cowl, frost crystals.
+0 Ice shards: the hands are cupped together, and frost spreads out from the palms.
+1 Frost sigil: the hands press down and a sigil glows on the ground under them.
+
+winter_wolf
+height 1.2, width 1.0
+Silhouette: a lean grey wolf with a pale coat and frost in its fur, long legs, and a thick tail held low. Its eyes are
+two small lanterns of white light.
+Materials: grey fur with frost, bone-white claws, a leather collar with a bell.
+0 Pounce: the wolf crouches low with its hindquarters raised before it springs.
+1 Snap: the head snaps low and the jaws open wide.
+
+seasonal_apparition
+height 1.9, width 1.0
+Silhouette: a tall pale figure in a cloak of snow that streams out behind it, with a crown of frost-white branches and a
+face of bone. It hovers, and its cloak is stretched like wings.
+Materials: pale linen and snow, frost-white twigs for the crown, bone mask, a pale glow.
+0 Call the wisps: the arms spread open and small lights gather around them.
+1 Icicle rain: both arms are raised overhead and the fingers point at the sky.
+2 Winter gust: the cloak flares wide and the body lowers to the ground.
+
+festival_king
+height 4.6, width 2.6
+Silhouette: a huge seated king of painted wood and cloth, with a crown of bells, a mask for a face, ribbons trailing from
+the shoulders and arms, and a drum on its chest. It is built to be seen from across a square.
+Materials: lime wood, painted cloth, brass bells, ribbons, a leather drum, feathers on the crown.
+0 Ribbon lash: ribbons are whipped out wide from both shoulders.
+1 Drum stamp: one arm is raised with the drum, then brought down onto the ground.
+2 Confetti volley: an arm is flung up and paper and cloth scatter from the hand.
+3 Banner storm: banners are lifted around the body and held out, turning.
+4 Trumpet charge: a trumpet is raised and lowered to aim along the square.
+5 Masked dancers: the arms wave wide and masks peel off the body to dance.
+6 Festival fireworks: both arms cast upward, and sparks burst from the hands.
+7 Last bell: the great bell on its chest is swung down onto the ground.
+
+hollow_stag
+height 4.2, width 2.4
+Silhouette: a deer taller than a barn, with a hollow ribcage showing bone and moss, and an enormous branching set of
+antlers that holds a small canopy of autumn leaves. Its legs are long and thin, ending in cloven hooves.
+Materials: antler and bone, bark and moss, a canopy of dried leaves and twigs, hollow timber ribs, spore dust.
+0 Antler sweep: the head lowers, and the antlers swing sideways across the ground.
+1 Hoof stamp: a forefoot is lifted high, then brought down hard.
+2 Antler shards: the head is thrown up and the antlers rattle, shedding thorns.
+3 Antlered charge: the head drops low and the stag lowers its whole body into a charge.
+4 Spore canopy: the antlers tilt and the canopy drops its spores.
+5 Call the roots: the forelegs stamp and roots show at the feet.
+6 Pollen whirl: the body rears and the canopy swirls round.
+7 Leaf ring: the head is raised and the leaves gather in a ring above it.
+
+keeper_of_seasons
+height 3.6, width 2.4
+Silhouette: a floating armoured guardian in lacquered plate, with a tall ribbed helm, a wide breastplate, and two great
+brass rings orbiting its shoulders. Its arms end in long plated gauntlets.
+Materials: lacquered iron plate, brass rings, silk streamers, frost on the rim of the helm, falling leaves.
+0 Gale: the arms spread wide and the plates open to the wind.
+1 Falling leaves: the arms rise and a bloom of leaves opens around the body.
+2 Frost sigils: the palms turn down and frost circles spread across the ground.
+3 Mill ring: the body lowers and the rings spin faster around it.
+4 Hoarfrost lance: one arm extends forward and frost gathers at the tip.
+5 Call the monks: both hands are raised as if calling someone.
+6 Frozen rings: the rings are lifted above the head before they drop.
+7 Mechanical dive: the body tilts forward and the rings pull inward as it dives.
+
+winter_crown
+height 5.6, width 3.0
+Silhouette: a tall winter figure of black ice and drifting snow, with a crown of jagged icicles above a hooded head and a
+long cloak of snow that trails into the ground. Its arms are thin ice spars.
+Materials: black ice, snow, pale glass shards, a bone-white face, frost on the cloak.
+0 Icicle lance: the crown tilts and the icicles lengthen and point.
+1 Frost sweep: one ice arm sweeps out low, with frost trailing behind it.
+2 Hoarfrost: the crown pulses and frost spreads outward from the feet.
+3 Blizzard: the body spins and snow surges up around it.
+4 Black ice pounce: the body crouches and ice spreads out across the ground.
+5 Shatter ring: the crown is raised and shards gather around it before they burst.
+6 Call the wolves: the head is thrown back and a howl rises.
+7 Glacier lob: both hands lift a ball of ice above the head.
+8 Call the apparition: the cloak spreads wide and the crown dims.

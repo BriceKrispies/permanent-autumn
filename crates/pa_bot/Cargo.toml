@@ -1,0 +1,13 @@
+[package]
+name = "pa_bot"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pa_sim.workspace = true
+pa_world.workspace = true
+glam.workspace = true
+rayon.workspace = true
+anyhow.workspace = true

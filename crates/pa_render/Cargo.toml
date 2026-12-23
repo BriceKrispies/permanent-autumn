@@ -1,0 +1,22 @@
+[package]
+name = "pa_render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pa_asset.workspace = true
+pa_world.workspace = true
+pa_files.workspace = true
+web-time.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+wgpu.workspace = true
+image.workspace = true
+fontdue.workspace = true
+anyhow.workspace = true
+log.workspace = true
+pollster.workspace = true
+rayon.workspace = true
+serde.workspace = true

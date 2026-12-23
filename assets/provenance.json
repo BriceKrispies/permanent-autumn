@@ -1,0 +1,520 @@
+{
+ "generated": {
+  "assets/models": "assets_src/blender (original work, built by tools/build_assets.py)",
+  "assets/textures": "assets_src/textures (original work)",
+  "assets/ui": "assets_src/textures (original work)",
+  "assets/sounds": "assets_src/audio/cues.py layers the CC0 recordings below (built by tools/build_sounds.py)"
+ },
+ "acquired": [
+  {
+   "name": "Caudex Bold",
+   "author": "Hjort Nidudsson",
+   "source": "https://github.com/google/fonts/tree/main/ofl/caudex",
+   "license": "OFL-1.1",
+   "license_file": "assets/licenses/Caudex-OFL.txt",
+   "downloaded": "2026-12-23",
+   "attribution": "Caudex, copyright its authors, SIL Open Font License 1.1",
+   "modifications": "none; stored under two role names",
+   "sha256": "880fb67901ce94573ed0262d152b87115a08f928c72fc6c1101375a1223d390a",
+   "files": [
+    "assets/fonts/title.ttf",
+    "assets/fonts/body.ttf"
+   ]
+  },
+  {
+   "name": "Human Base Meshes 1.4.1: Hand - Realistic",
+   "author": "Blender Studio",
+   "source": "https://www.blender.org/download/demo-files/",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "posed, simplified, painted and joined to sleeves by assets_src/blender/hands.py",
+   "files": [
+    "assets/models/arms_witch.glb",
+    "assets/models/arms_reaper.glb",
+    "assets/models/arms_huntsman.glb",
+    "assets/models/arms_scarecrow.glb"
+   ]
+  },
+  {
+   "name": "Sound recordings: 50-rpg-sound-effects",
+   "author": "Kenney",
+   "source": "https://opengameart.org/content/50-rpg-sound-effects",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "RPGsounds_Kenney.zip": "3ae398ad63e293f9c450bda22d5d81c3af69c74df66fc1400f33c012c0bbc231"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 51-ui-sound-effects-buttons-switches-and-clicks",
+   "author": "Kenney",
+   "source": "https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "UI_SFX_Set.zip": "66026b9e39859b85964dbb3ee7a2d1fc46a6a406bb3e97c8b0defee0e25fb369"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 100-cc0-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/100-cc0-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "100-CC0-SFX_0.zip": "a5c135878c132f1c59cca54e60061c296cd0ac27ad031ca2c41b8cd5cab3c706"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 80-cc0-rpg-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "80-CC0-RPG-SFX_0.zip": "1c2f06ff4e8563b5b8b745b23cf213c1474142a69bb82bd8f5e10d9b3f7a7bbd"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 80-cc0-creature-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/80-cc0-creature-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "80-CC0-creature-SFX_0.zip": "5d4002eea42f278e76543bb36e8ddd2cb978588a13271984191d8228f5d26768"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 75-cc0-breaking-falling-hit-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "sfx_breaking_and_falling.zip": "e6ee04d91c5f4d30cfda1260d2c9d1faf96fda36319287215fbd07bcb1a80451"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 40-cc0-water-splash-slime-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "water-splash-slime-sfx.zip": "7cd39abb49d4362a37ba18dc0e454c7dc1d08029d4e5b683149046bc237b2eba"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 30-cc0-sfx-loops",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/30-cc0-sfx-loops",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "sfx_loops.zip": "9c013474c7e56192a0d1b2840535a1e1d8b93166948d4a9f7136bb6c3d5421cd"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 100-cc0-metal-and-wood-sfx",
+   "author": "rubberduck",
+   "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "100-CC0-wood-metal-SFX.zip": "be6eba63b03409ac0c77787a956b1503a7c186403d04aef9725c52644a4b7878"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "author": "TinyWorlds",
+   "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "[kdd]DifferentSteps_0.zip": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 42-snow-and-gravel-footsteps",
+   "author": "Corsica_S",
+   "source": "https://opengameart.org/content/42-snow-and-gravel-footsteps",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "corsica_s-walking_in_snow.7z": "206306b51f8eeedf82043d6628174ec8ff9b16230dffb5192a5c74688e62abd4"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: 20-rustles-dry-leaves",
+   "author": "qubodup",
+   "source": "https://opengameart.org/content/20-rustles-dry-leaves",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "qubodup-rustle.7z": "c5d7458085e9b208009388b832184bddc0045482f6fa67a1eb6ea09335bb7a43"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: swishes-sound-pack",
+   "author": "artisticdude",
+   "source": "https://opengameart.org/content/swishes-sound-pack",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "swishes.zip": "7980215241b739a787dcf26f660ce510bb237900968789395a86911619795693"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: rpg-sound-pack",
+   "author": "artisticdude",
+   "source": "https://opengameart.org/content/rpg-sound-pack",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "rpg_sound_pack.zip": "f80754a9c04854e30c9da89d0186540ad097309d98b41387b6e83029e2601421"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: freeze-spell-0",
+   "author": "artisticdude",
+   "source": "https://opengameart.org/content/freeze-spell-0",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "freeze.wav": "dc16da845f18f88885db4584205a4ad9b84a8da6e377b79d4511b366cc8631f1"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: ice-breakingshattering",
+   "author": "IgnasD",
+   "source": "https://opengameart.org/content/ice-breakingshattering",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "IceShatters_0.zip": "b84ea396fac1af183dd2cb205a01edaa94b493ffb36965eafe59912e41cf9eb7"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: wolf-monster-sound",
+   "author": "CaveboyTup",
+   "source": "https://opengameart.org/content/wolf-monster-sound",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "wolf_monster_6.mp3": "ae5fe120c3e6e39f77af6f340e0ca2a93b27eb62884959e47eae9357c3556252"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: magic-spell-sfx",
+   "author": "JaggedStone",
+   "source": "https://opengameart.org/content/magic-spell-sfx",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "magical_1_0.ogg": "119f9061a566c72c1c58444b03f8685b833079ef268dda02fe742eb34d3bc68f",
+    "magical_2.ogg": "84a70f63f3f21e5ba4a48285b760a663d422ad3feddba2f3cbadd94b76cdc52e",
+    "magical_3.ogg": "9fac648a1de869cf9ca2f4b3f1cd47f1766a3ee9d2fdec45831234401d7b2392",
+    "magical_4.ogg": "b7862d109b4013dfb2a389a10f8917203beb0efc458444bc5a1b8ada605cc118",
+    "magical_5.ogg": "69aaaaed729cacb518005a5d24074196db3c5fffc0ed2cd01ad864fbed4a62be",
+    "magical_6_0.ogg": "0a18ee3460cf3fd79c3771bbf94c20c26d34b65ab60d0b0e15694ffcad815955",
+    "magical_7_0.ogg": "2817da4f5df69ff993baffd6594a2f2a069f85ee2a02019f97db2246e350a76b"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: catching-fire",
+   "author": "themightyglider",
+   "source": "https://opengameart.org/content/catching-fire",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "flame_0.ogg": "c1eaafba3746374c68c30dc8b7ec895dac0e1e66064522f03340dc9b2da4a2cd"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: spell-sounds",
+   "author": "HaelDB",
+   "source": "https://opengameart.org/content/spell-sounds",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "electricspell.ogg": "c1c3fa48c7c209f8b8abc7423b3bd3f17dc489af3c4a92eb1fa20fe2adc447dc",
+    "electricspell2.ogg": "5fcb8824064d9dba2e3880d439a44b798ecdc2a58041cd028f094d774302a9a1",
+    "healing.ogg": "4600822379d18992e9f526b718395dc752821b6218ca5728fb2d5ea9cf774c6d",
+    "teleport.ogg": "dc4e4d1ca3fff8b2a849df80cc38393abec833987ca9315c82d89738f60e7176"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: bell-dingschimes",
+   "author": "PWL",
+   "source": "https://opengameart.org/content/bell-dingschimes",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "bell_ding1.wav": "8ce40f49cd211125303df59db0da4fe911e8b2f34d3847011b15137c6b5850de",
+    "bell_ding2.wav": "e4a764a1e0a6284f5a5ec80caf3d44c76d3ff8db17ddab8b42abb6b143e83529",
+    "bell_ding3.wav": "99b9cdb7b9536c97c6738f1e0762cc40a3e7ef81bc774b0b6e0322aa70c96434",
+    "bell_ding4.wav": "b06e837aa5e5b626eba32ad87264b577164e2eab3b9180a955345d06197b6876"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: earth-element-magic-spell",
+   "author": "qubodup",
+   "source": "https://opengameart.org/content/earth-element-magic-spell",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "Earth Element Magic Spell_3.ogg": "8cd4f45a8e0ddeee0b9f9f576a560e4cd25b5533b555ee9968c554c2d0d3494f"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: park-ambiences",
+   "author": "Thimras",
+   "source": "https://opengameart.org/content/park-ambiences",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "park_ambience_birds.wav": "dc1a5ac34b89cab7f8f261b53a23da7c1c5e3cc895aae4cb6fb4a1a04001b2af",
+    "park_ambience_river.wav": "da0c0c9b1249a83a1611cc116d5737b0864a8db9f45f1ae8dcc079d0f7c0bbbf",
+    "park_ambience_wind.wav": "5c381856745b4706e7eba55eb9271a61a530e90c05df8126adb2db89ecfa6c5a"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: crow-caw",
+   "author": "zeroisnotnull",
+   "source": "https://opengameart.org/content/crow-caw",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "crow_caw.wav": "bba22883209b435905471d057160f1badae59b89a62e9a8b3199d7e327b17339"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: crow",
+   "author": "fvcalderan",
+   "source": "https://opengameart.org/content/crow",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "crow_0.ogg": "06bbdf748798ae303ed35be76f15feae95a0fba98f3e2c802bc6ed30e978cd11"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: ambient-bird-sounds",
+   "author": "isaiah658",
+   "source": "https://opengameart.org/content/ambient-bird-sounds",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "birds-isaiah658_0.ogg": "359e4e3f9da9d75aac64cede511c7e3ef8b461f9d9f8c230f8f80e44c4b3e35f"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: bird-chirping-sounds",
+   "author": "syncopika",
+   "source": "https://opengameart.org/content/bird-chirping-sounds",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "birdchirping071414.wav": "bc6e28bd823b653b2abf3384d4147718603af6bcd98e26166345df71a61eeb08"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: wind-whoosh-loop",
+   "author": "SketchMan3",
+   "source": "https://opengameart.org/content/wind-whoosh-loop",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "wind woosh loop.ogg": "0cfdbd3f21ed449689a9024264edf267d0037a6495813a7010827672ec191dac"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: crickets-ambient-noise-loopable",
+   "author": "Wolfgang_",
+   "source": "https://opengameart.org/content/crickets-ambient-noise-loopable",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "crickets_1.mp3": "5b5bd1f744087888c5623543c3ff80be9c2ce106093993e7c8a8492b0280b2c0"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: fireplace-sound-loop",
+   "author": "PagDev",
+   "source": "https://opengameart.org/content/fireplace-sound-loop",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "fire.wav": "85ca0cc60d0c037fff8b185e31ad1fcdbda6ce45eee17c3ee1318d1b8f59e330"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  },
+  {
+   "name": "Sound recordings: battle-sound-effects",
+   "author": "Ogrebane",
+   "source": "https://opengameart.org/content/battle-sound-effects",
+   "license": "CC0-1.0",
+   "downloaded": "2026-12-23",
+   "attribution": "not required",
+   "modifications": "trimmed, filtered, repitched, layered and levelled into assets/sounds",
+   "sha256": {
+    "battle_sound_effects_0.zip": "44e3d26b2378d2eb3a4f28b4c5cbc71908ad13c7389038348dbe9b8cde4f4c05"
+   },
+   "files": [
+    "assets/sounds/*.ogg"
+   ]
+  }
+ ],
+ "libraries": "assets/licenses/libraries.txt, written by tools/licences.py"
+}

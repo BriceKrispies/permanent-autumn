@@ -1,0 +1,42 @@
+[package]
+name = "pa_game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pa_world.workspace = true
+pa_sim.workspace = true
+pa_asset.workspace = true
+pa_render.workspace = true
+pa_audio.workspace = true
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+bincode.workspace = true
+wgpu.workspace = true
+winit.workspace = true
+image.workspace = true
+anyhow.workspace = true
+log.workspace = true
+web-time.workspace = true
+pa_files.workspace = true
+gilrs.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+env_logger.workspace = true
+pa_bot.workspace = true
+pollster.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+console_log.workspace = true
+console_error_panic_hook.workspace = true
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Storage"] }
+
+[[bin]]
+name = "permanent-autumn"
+path = "src/main.rs"

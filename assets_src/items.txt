@@ -1,0 +1,100 @@
+0|Golden Apple|common|a single apple with a bright leaf, cut in half to show a star of seeds
+1|Honeycomb|common|a hexagonal honeycomb wedge dripping one drop of honey
+2|Acorn|common|one acorn with its cap, seen from the side
+3|Spotted Mushroom|common|a fat mushroom cap with round spots and a short stem
+4|Blightcap|common|a small toadstool cap with a ragged, dark rim
+5|Whetstone|common|a flat sharpening stone with a short wooden handle
+6|Cider Jug|common|a stoneware jug with a cork and a tied cloth
+7|Bellrope|common|a hanging bell on a coil of rope
+8|Crow Feather|common|a single black crow feather, quill upward
+9|Tallow Candle|common|a stubby tallow candle with a curl of smoke
+10|Pitchfork|common|a three-tined pitchfork standing upright
+11|Pinecone|common|an open pinecone with its scales spread
+12|Scythe Handle|common|a curved scythe blade on a short ash handle
+13|Wool Scarf|common|a knitted scarf wound into a loose coil
+14|Seed Pouch|common|a small cloth pouch tied at the neck, seeds spilling out
+15|Blackberry Jam|common|a jam jar with a paper cover and a single blackberry on top
+16|Tallow Dip|common|a dip of tallow in a tin holder
+17|Straw Boots|common|a pair of straw boots, toes turned out
+18|Shepherd's Crook|common|a shepherd's crook with a hooked top
+19|Bramble Wreath|common|a ring of bramble stems with a few thorns and berries
+20|Wind Chime|common|a wooden frame hung with three pipes
+21|Honey Jar|common|a small clay honey pot with a wooden dipper
+22|Ember Lamp|common|a small lantern with a glowing wick
+23|Cricket Cage|common|a wicker cage with a cricket inside
+24|Mulled Wine|common|a spiced wine cup with a stick of cinnamon
+25|Corn Dolly|common|a plaited straw figure with a round head
+26|Pear Preserve|common|a glass pot of preserved pear halves
+27|Tin Whistle|common|a short tin whistle with a ring of cord
+28|Pewter Mug|common|a plain pewter tankard with a handle
+29|Turnip Lantern|common|a hollowed turnip with a carved face and a candle
+30|Hayrake|common|a wooden hayrake with four long teeth
+31|Gleaner's Sack|common|a sack tied with twine, with a few grains spilling out
+32|Sundial|common|a small stone sundial with a bronze gnomon
+33|Rosehip Tea|common|a cup of tea with a single red rosehip
+34|Gourd Flask|common|a dried gourd flask with a cork stopper
+35|Sparrow Nest|common|a woven nest with three small eggs
+36|Hayloft Torch|common|a pitch-soaked torch with a flame at its tip
+37|Chestnut Roaster|common|a chestnut split and steaming over a small pan
+38|Mulch Heap|common|a heap of mulch with a green sprout poking out
+39|Dried Sunflower|common|a dried sunflower head with curled petals
+100|Swallow Feather|uncommon|a swallow's forked tail feather, long and dark blue
+101|Horseshoe|uncommon|a rusted horseshoe with seven nail holes
+102|Split Seed|uncommon|a seed case split open into two halves
+103|Lightning Rod|uncommon|a copper rod with a forked tip
+104|Rotten Apple|uncommon|a rotten apple with a split skin and a single wasp
+105|Copper Bell|uncommon|a copper bell with a flared lip
+106|Thorn Crown|uncommon|a crown woven from thorny branches
+107|Cider Press|uncommon|a wooden screw press beside an apple crate
+108|Cracked Crock|uncommon|a clay crock with a crack running down its side
+109|Bread Crust|uncommon|a round loaf with a cracked, golden crust
+110|Maple Sap|uncommon|a maple leaf with a drop of sap on its stem
+111|Rosary of Acorns|uncommon|a string of acorns threaded as beads
+112|Old Scythe|uncommon|a heavy scythe with a worn wooden grip
+113|Spindle Whorl|uncommon|a stone spindle whorl on a wooden spindle
+114|Mistletoe Bell|uncommon|a small bell with a sprig of mistletoe tied under it
+115|Wind Fallen|uncommon|three fallen leaves caught in a gust
+116|Burrowing Mole|uncommon|a mole in a mound of earth, paws out
+117|Tithe Box|uncommon|a small wooden box with a coin slot
+118|Kiln Ember|uncommon|a brick kiln mouth with a single ember glowing
+119|Weathervane|uncommon|a rooster weathervane on a short iron spike
+120|Hive Brood|uncommon|a straw skep with a few bees around it
+121|Thistle Burr|uncommon|a spiny thistle burr with a tuft of seed
+122|Stone Lantern|uncommon|a small stone lantern on a squat base
+123|Scarecrow Hat|uncommon|a ragged wide-brimmed hat on a stick
+124|Hollow Gourd|uncommon|a hollow gourd cut open at the top
+125|Tinder Box|uncommon|a tinder box with its lid open and a spark
+126|Gravedigger's Spade|uncommon|a spade with a worn blade and a long handle
+127|Harvest Basket|uncommon|a woven basket with a handle, full of apples
+128|Pumpkin Pie|uncommon|a pie with a lattice crust and one slice cut out
+129|Wren's Nest|uncommon|a tiny moss nest in the crook of a branch
+200|Pumpkin Lantern|rare|a carved pumpkin with a triangle eye and a candle inside
+201|Glass Orchard|rare|a single glass apple half full of wine
+202|Autumn Gale|rare|a curl of wind with three leaves in its spiral
+203|Wild Yeast|rare|a loaf of bread with bubbles of yeast rising around it
+204|Clockwork Sparrow|rare|a brass clockwork sparrow with its wings half open
+205|Harvest Scissors|rare|a pair of shears with long blades and a wooden grip
+206|Sowing Bell|rare|a brass hand bell with a sowing seed hanging from its clapper
+207|Tithe of the Fallen|rare|a coin purse with one gold coin spilling from it
+208|Last Ember|rare|a single burning ember in an open hand
+209|Mother Vine|rare|a climbing vine curling around a small wooden staff
+210|Corn Maiden|rare|a corn dolly with a crown of ears
+211|Sower's Hand|rare|an open hand scattering seeds
+212|Storm Crow|rare|a black crow with lightning bolt drawn across its wing
+213|Brass Lantern|rare|a brass lantern with a glass pane and a handle
+214|Threshing Flail|rare|a threshing flail with a swinging swingle
+215|Scarecrow King|rare|a scarecrow wearing a paper crown
+216|Pruning Shears|rare|a pair of pruning shears open at the cut
+217|Shrike's Spur|rare|a spiked spur on a leather strap
+218|Cornucopia|rare|a horn of plenty spilling apples and wheat
+219|Wicker Man|rare|a woven wicker figure with a flame at its heart
+300|Endless Basket|legendary|a basket that overflows with copies of its own harvest
+301|The Last Leaf|legendary|a single red leaf clinging to a bare branch
+302|Cider Barrel|legendary|an oak cider barrel with iron hoops and a tap
+303|Gilded Mallet|legendary|a wooden mallet with a gilded head
+304|Bone Orchard|legendary|a bare apple tree with skull-shaped fruit
+305|Harvest Clock|legendary|a pocket clock with autumn leaves on its face
+306|Equinox Bell|legendary|a great bell hung from a timber frame
+307|Sun-Ripened Vine|legendary|a vine heavy with ripe grapes and a sun disc
+308|Frostbitten Sickle|legendary|a curved sickle with a rim of frost
+309|Autumn's Ledger|legendary|an open ledger with a gold coin on its page
