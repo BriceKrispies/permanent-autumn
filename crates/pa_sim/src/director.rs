@@ -43,7 +43,7 @@ impl Director {
     pub fn new() -> Director {
         Director {
             enabled: true,
-            credits: 15.0,
+            credits: 30.0,
             pacing: Pacing::BuildUp,
             clock: 0,
             plan: None,
@@ -59,14 +59,19 @@ impl Default for Director {
 
 /// Most enemies the director keeps alive; the rest of the pool is for bosses, shrines and objectives.
 const POPULATION: usize = 36;
-const PEAK_SECONDS: f32 = 14.0;
-const REST_SECONDS: f32 = 9.0;
+const PEAK_SECONDS: f32 = 11.0;
+const REST_SECONDS: f32 = 5.0;
 /// Enemies further away than this are taken back and their price refunded.
 const FORGET: f32 = 85.0;
 /// Nobody arrives closer than this, whatever the effect.
 const MIN_DISTANCE: f32 = 12.0;
 pub(crate) const RISE_SECONDS: f32 = 1.3;
 const ELITE_PRICE: f32 = 3.0;
+/// A run begins in peace, until the player sets out or this long has passed.
+const PEACE_SECONDS: f32 = 14.0;
+const SET_OUT: f32 = 9.0;
+/// The first fights are small ones; the crowd reaches full size this long into a run.
+const EASE_SECONDS: f32 = 80.0;
 
 impl Sim {
     /// Difficulty of the moment: 1 at the start of a run, rising with time and with each region.
@@ -80,6 +85,15 @@ impl Sim {
         if !self.state.director.enabled || self.state.phase != RunPhase::Exploring {
             return;
         }
+        let start = self.place.level.player_start;
+        let first = self.state.stage == 0;
+        if first
+            && self.state.tick < u64::from(ticks(PEACE_SECONDS))
+            && self.state.enemies.is_empty()
+            && flat_distance(self.state.player.pos, start) < SET_OUT
+        {
+            return;
+        }
         self.recall_stragglers();
         let threat = self.threat();
         let active: f32 = self
@@ -89,12 +103,17 @@ impl Sim {
             .filter(|(_, e)| e.rewards)
             .map(|(_, e)| e.def().cost)
             .sum();
-        let target = 45.0 * (1.0 + 0.25 * (threat - 1.0));
+        let ease = if first {
+            0.4 + 0.6 * (self.state.tick as f32 * DT / EASE_SECONDS).min(1.0)
+        } else {
+            1.0
+        };
+        let target = 56.0 * (1.0 + 0.25 * (threat - 1.0)) * ease;
         let d = &mut self.state.director;
         d.clock += 1;
         let income = match d.pacing {
-            Pacing::BuildUp => 3.0 + 0.8 * threat,
-            Pacing::Peak => 1.5 + 0.4 * threat,
+            Pacing::BuildUp => 4.2 + 1.0 * threat,
+            Pacing::Peak => 2.2 + 0.5 * threat,
             Pacing::Rest => 0.0,
         };
         d.credits = (d.credits + income * DT).min(400.0);
@@ -120,7 +139,7 @@ impl Sim {
             Pacing::Peak => active < target,
             Pacing::Rest => false,
         };
-        if spending && self.state.tick.is_multiple_of(30) && self.state.enemies.len() < POPULATION {
+        if spending && self.state.tick.is_multiple_of(20) && self.state.enemies.len() < POPULATION {
             self.spend();
         }
     }
@@ -191,7 +210,11 @@ impl Sim {
         let extra = ((threat - 1.0) * 0.4) as u32;
         let count = lo
             + rng.below((hi - lo + 1) as usize) as u32
-            + if hi > 1 { extra.min(3) } else { extra.min(1) };
+            + if hi > 1 {
+                extra.min(3) + 1
+            } else {
+                extra.min(1)
+            };
         Some(Plan {
             kind: def.kind,
             count,

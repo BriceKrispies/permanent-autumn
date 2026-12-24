@@ -1,9 +1,13 @@
 mod achievements;
 mod actors;
 mod app;
+mod boss_show;
 #[cfg(not(target_arch = "wasm32"))]
 mod capture;
+mod cheats;
+mod console;
 mod controls;
+mod dev;
 #[cfg(not(target_arch = "wasm32"))]
 mod drive;
 mod fx;
@@ -11,12 +15,18 @@ mod game;
 mod hud;
 mod menus;
 mod minimap;
+#[cfg(not(target_arch = "wasm32"))]
+mod person;
+mod presets;
 mod profile;
 mod regions;
 mod scenery;
 mod session;
 mod sounds;
 mod store;
+mod streak;
+#[cfg(not(target_arch = "wasm32"))]
+mod stress;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod widgets;
@@ -48,7 +58,7 @@ fn main() -> Result<()> {
         env_logger::Env::default().default_filter_or("warn,pa_render=info"),
     )
     .init();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--dev").collect();
     match args.first().map(String::as_str) {
         None => app::run(assets_dir()),
         Some("capture") => capture::run(&assets_dir(), &args[1..]),
@@ -57,8 +67,9 @@ fn main() -> Result<()> {
             args.get(1).map_or("pack.bin", String::as_str),
         ),
         Some("drive") => drive::run(&assets_dir(), &args[1..]),
+        Some("stress") => stress::run(&assets_dir(), &args[1..]),
         _ => anyhow::bail!(
-            "usage: permanent-autumn [capture [--region 1-5] [--seed N] [--shot ref|x,y,z,yaw,pitch] [--play \"steps\"] [--out file] | pack file | drive \"steps\" [folder]]"
+            "usage: permanent-autumn [capture [--region 1-5] [--seed N] [--shot ref|x,y,z,yaw,pitch] [--play \"steps\"] [--out file] | pack file | drive \"steps\" [folder] | stress [name] [--frames N] [--size WxH] [--quality low|medium|high]] [--dev]"
         ),
     }
 }

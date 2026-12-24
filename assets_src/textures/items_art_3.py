@@ -551,3 +551,79 @@ def autumns_ledger(c):
     c.dot(70, 74, 3.6, shade(GOLD, .7))
     c.hatch((14, 80), (48, 84), 3, 6, 10, 1.0, shade(PALE, .7))
     pale(c, [(18, 36), (44, 32)], 1.6)
+
+
+@item
+def reaping_hook(c):
+    rod(c, [(30, 94), (44, 50)], 6.0, WOOD)
+    blade = [(40, 54), (30, 34), (40, 14), (62, 8), (84, 20), (92, 44), (80, 32), (64, 24), (52, 32), (50, 50)]
+    c.shape(blade, IRON, INK, 2.4, True, .06)
+    c.stroke([(42, 38), (48, 22), (64, 16), (82, 26)], 2.0, PALE, curve=True, wob=.05, taper=True)
+    ring(c, 44, 52, 7, 4, 4.0, GOLD)
+    for a, x, y in ((-20, 58, 52), (10, 62, 64), (40, 56, 76)):
+        c.leaf(x, y, a, 26, .34, GOLD, INK, INK)
+    c.hatch((34, 80), (40, 60), 4, 5, 10, 1.0, DARKBROWN)
+
+
+@item
+def kings_baton(c):
+    rod(c, [(22, 92), (60, 40)], 6.0, PURPLE)
+    for t in (.18, .5, .82):
+        x, y = 22 + 38 * t, 92 - 52 * t
+        c.stroke([(x - 5, y - 3), (x + 5, y + 4)], 3.0, GOLD, curve=False, wob=0, taper=False)
+    disc(c, 22, 92, 5.4, GOLD, 1.0, 1.8)
+    for k, a in enumerate(np.linspace(0, 6.283, 12, endpoint=False)):
+        r = 32 if k % 2 == 0 else 24
+        x, y = 64 + math.cos(a) * r, 34 + math.sin(a) * r
+        col = (RED, GOLD, BLUE)[k % 3]
+        c.stroke([(64 + math.cos(a) * 13, 34 + math.sin(a) * 13), (x, y)], 3.4, INK, curve=False, wob=0, taper=False)
+        c.stroke([(64 + math.cos(a) * 13, 34 + math.sin(a) * 13), (x, y)], 1.8, col, curve=False, wob=0, taper=False)
+        disc(c, x, y, 3.4, col, 1.0, 1.4)
+    c.star(64, 34, 15, 6.5, 6, fill=GOLD)
+    disc(c, 64, 34, 5.0, PALE, 1.0, 1.6)
+
+
+@item
+def hollow_crown(c):
+    for s in (-1, 1):
+        x = lambda v: 50 + s * v
+        for pts in ([(16, 56), (30, 42), (30, 22), (22, 8)], [(30, 40), (42, 30), (44, 14)], [(24, 48), (40, 46), (47, 36)]):
+            q = [(x(a), b) for a, b in pts]
+            c.stroke(q, 6.4, INK, curve=True, wob=0, taper=False)
+            c.stroke(q, 3.6, TAN, curve=True, wob=.05, taper=False)
+    P(c, [(22, 56), (78, 56), (74, 76), (26, 76)], BLACKISH, 2.4)
+    for x0 in (36, 50, 64):
+        c.leaf(x0, 74, -90, 20, .5, shade(GREY, .8), INK, INK)
+    for y in (84, 91):
+        c.stroke([(12, y), (32, y - 4), (52, y + 1), (72, y - 4), (90, y)], 2.6, PALE, curve=True, wob=.05, taper=True)
+    for x0 in (42, 58):
+        disc(c, x0, 66, 3.4, GOLD, 1.0, 1.4)
+
+
+@item
+def the_fifth_season(c):
+    for k, col in enumerate((GREEN, GOLD, RED, BLUE)):
+        a0 = k * math.pi / 2 - math.pi / 4
+        arc = [(50 + math.cos(a) * 42, 50 + math.sin(a) * 42) for a in np.linspace(a0, a0 + math.pi / 2, 10)]
+        P(c, [(50, 50)] + arc, col, 2.2)
+    c.leaf(50, 38, -90, 22, .5, PALE, INK, INK)
+    c.star(76, 50, 8, 3.4, 8, fill=PALE)
+    c.leaf(50, 62, 90, 22, .6, GOLD, INK, INK)
+    for a in (0, 60, 120):
+        u, v = math.cos(math.radians(a)) * 9, math.sin(math.radians(a)) * 9
+        c.stroke([(24 - u, 50 - v), (24 + u, 50 + v)], 2.2, PALE, curve=False, wob=0, taper=False)
+    disc(c, 50, 50, 12, PURPLE, 1.0, 2.2)
+    c.star(50, 50, 8, 3.4, 5, fill=GOLD)
+    ring(c, 50, 50, 43, 43, 3.4, INK)
+
+
+@item
+def winters_heart(c):
+    heart = [(50, 90), (24, 66), (12, 44), (18, 24), (34, 18), (50, 32), (66, 18), (82, 24), (88, 44), (76, 66)]
+    c.shape(heart, shade(BLUE, 1.35), INK, 2.6, True, .06)
+    for pts in ([(50, 32), (42, 50), (52, 62), (50, 88)], [(42, 50), (22, 46)], [(52, 62), (72, 54), (84, 42)]):
+        c.stroke(pts, 1.8, INK, curve=False, wob=.05, taper=True)
+    c.leaf(50, 72, -90, 30, .6, ORANGE, INK, INK)
+    for x, y in ((26, 32), (72, 30), (68, 68)):
+        c.star(x, y, 5.4, 1.8, 6, fill=PALE)
+    pale(c, [(20, 42), (26, 26), (36, 24)], 2.2)

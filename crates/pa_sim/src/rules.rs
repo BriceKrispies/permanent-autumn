@@ -89,6 +89,8 @@ pub enum Condition {
     WasCritical,
     /// Part of the event had no effect, such as healing past full health.
     Overflowing,
+    /// The event came from the primary attack.
+    FromPrimary,
     /// The event came from a skill rather than from an item, ally or status.
     FromSkill,
     TargetHas(StatusKind),
@@ -312,6 +314,10 @@ pub enum Effect {
     },
     RestoreResource(Amount),
     Coins(Amount),
+    /// The player is fog for a while, and nothing can strike fog.
+    Fog {
+        seconds: Stacking,
+    },
     /// Cancel a lethal blow and return to this share of maximum health. Only meaningful on `LethalDamage`.
     Survive {
         health: Stacking,
@@ -328,6 +334,10 @@ pub struct Rule {
     pub cooldown: Stacking,
     /// Times the rule may ever fire in a run.
     pub uses: Option<Stacking>,
+    /// Whether the times are counted anew in each region.
+    pub renewed: bool,
+    /// Acts only on every nth event that would set it off: at `(n, k)`, when the count leaves the rest `k`.
+    pub every: (u32, u32),
     pub actions: &'static [Effect],
 }
 
@@ -338,6 +348,8 @@ impl Rule {
         chance: Stacking::ONE,
         cooldown: Stacking::ZERO,
         uses: None,
+        renewed: false,
+        every: (1, 0),
         actions: &[],
     };
 }

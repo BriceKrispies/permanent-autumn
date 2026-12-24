@@ -20,10 +20,10 @@ pub static DEF: EnemyDef = EnemyDef {
     behaviours: &[Behaviour::Pursue { stop: 3.0 }],
     attacks: &[AttackDef {
         name: "Dart",
-        range: (2.5, 9.0),
+        range: (0.0, 7.0),
         anticipation: 0.5,
         commit: 0.2,
-        release: 0.35,
+        release: 0.55,
         recovery: 0.4,
         cooldown: 1.4,
         pattern: Pattern::Rush {

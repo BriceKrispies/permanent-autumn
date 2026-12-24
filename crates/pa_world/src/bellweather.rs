@@ -30,7 +30,11 @@ const MAIN_HALF: f32 = 3.3;
 const SIDE_HALF: f32 = 2.8;
 const LANE_HALF: f32 = 2.4;
 /// Centre of a quay lane from the canal's centreline: the quay wall stands at 3.3 m.
-const LANE: f32 = 6.4;
+const LANE: f32 = 5.9;
+/// Offset of a back street from the street it runs behind.
+const BACK: f32 = 17.0;
+/// Depth of the canal's water at its middle.
+const CANAL_DEPTH: f32 = 2.2;
 
 /// Facade types: model, width along the street and depth (matching assets_src/blender/bellweather.py and footprint.rs).
 struct Kind {
@@ -484,7 +488,7 @@ impl Town {
     }
 
     /// Whether a house here keeps off roads, water, the quays and the landmarks, and clear of its neighbours.
-    fn fits(&self, b: &Builder, o: &Obb) -> bool {
+    fn fits(&self, _b: &Builder, o: &Obb) -> bool {
         for (sx, sz) in [
             (-1.0, -1.0),
             (1.0, -1.0),
@@ -501,7 +505,6 @@ impl Town {
             if p.abs().max_element() > HALF - 9.0
                 || self.to_road[i] < 3.3
                 || self.canal[i] < 4.4
-                || b.under_water(p.x, p.y, 0.9)
                 || self.blocks.iter().any(|(c, r)| c.distance(p) < *r)
             {
                 return false;
@@ -697,19 +700,60 @@ fn length(line: &[Vec2]) -> f32 {
     line.windows(2).map(|w| w[0].distance(w[1])).sum()
 }
 
-/// Where a bell frame stands: on the street side nearest `p`, 2.6 m past the road's edge, facing the road.
-fn bell_spot(lines: &[Vec<Vec2>], halves: &[f32], p: Vec2) -> (Vec2, Vec2) {
-    let mut best = (f32::MAX, Vec2::ZERO, 0.0f32);
+/// Distance from `p` to the nearest sample of a polyline.
+fn near_line(l: &[Vec2], p: Vec2) -> f32 {
+    l.iter().map(|q| q.distance(p)).fold(f32::MAX, f32::min)
+}
+
+/// A pocket for a bell frame: set back into a street front, 4.6 m from the road's centre line past its edge, with room round it
+/// for houses to close in on three sides. Nearest street samples to `p` are tried first, both sides.
+fn bell_spot(
+    lines: &[Vec<Vec2>],
+    halves: &[f32],
+    p: Vec2,
+    ok: &dyn Fn(Vec2) -> bool,
+) -> Option<(Vec2, Vec2)> {
+    let mut samples: Vec<(f32, Vec2, Vec2, f32)> = vec![];
     for (l, h) in lines.iter().zip(halves) {
-        for q in l {
-            let d = q.distance_squared(p);
-            if d < best.0 {
-                best = (d, *q, *h);
+        for i in (0..l.len()).step_by(2) {
+            let d = l[i].distance(p);
+            if d < 60.0 {
+                let t =
+                    (l[(i + 1).min(l.len() - 1)] - l[i.saturating_sub(1)]).normalize_or(Vec2::X);
+                samples.push((d, l[i], t, *h));
             }
         }
     }
-    let dir = (p - best.1).normalize_or(Vec2::X);
-    (best.1 + dir * (best.2 + 2.6), -dir)
+    samples.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, q, t, h) in samples {
+        for side in [1.0f32, -1.0] {
+            let n = Vec2::new(-t.y, t.x) * side;
+            let spot = q + n * (h + 4.6);
+            if ok(spot) {
+                return Some((spot, -n));
+            }
+        }
+    }
+    None
+}
+
+/// Grid of distances to the nearest house, kept to `reach` metres.
+fn house_field(town: &Town, reach: f32) -> Vec<f32> {
+    let mut f = vec![f32::MAX; (town.w * town.d) as usize];
+    let r = reach as i32;
+    for (c, _, _) in &town.homes {
+        let (cx, cz) = ((c.x + HALF) as i32, (c.y + HALF) as i32);
+        for z in (cz - r).max(0)..=(cz + r).min(town.d as i32 - 1) {
+            for x in (cx - r).max(0)..=(cx + r).min(town.w as i32 - 1) {
+                let d = Vec2::new(x as f32 - HALF, z as f32 - HALF).distance(*c);
+                let i = (z as u32 * town.w + x as u32) as usize;
+                if d < f[i] {
+                    f[i] = d;
+                }
+            }
+        }
+    }
+    f
 }
 
 pub fn generate(seed: u64, layout: u32) -> Level {
@@ -741,6 +785,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             (at, yaw_x(Vec2::new(-t.y, t.x)))
         })
         .collect();
+    let bridge_pts: Vec<Vec2> = bridges.iter().map(|x| x.0).collect();
     let entry = v2(plan.arena_entry) - arena;
     let entry_angle = entry.y.atan2(entry.x);
 
@@ -805,12 +850,13 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     // The canal is carved before the streets and again after them, so the streets cannot level the channel.
     let mut canal_field = None;
     for l in plan.canal {
-        let f = b.stream(&ctl(l), CANAL, WATER, 1.0, 0.3);
+        let f = b.stream(&ctl(l), CANAL, WATER, CANAL_DEPTH, 1.0);
         canal_field.get_or_insert(f);
     }
     let n_canal = b.level.water.len();
 
-    // Streets: the plan's, then a lane along each bank of the canal, clipped where the gallery, the mill or the edge is.
+    // Streets: the plan's, a lane along each bank of the canal, and a back street parallel to every street, joined to the rest.
+    let plan_lines: Vec<Vec<Vec2>> = plan.streets.iter().map(|l| curve(&ctl(l), 1.0)).collect();
     let mut defs: Vec<(Vec<Vec2>, f32)> = plan
         .streets
         .iter()
@@ -837,6 +883,53 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             }
         }
     }
+    let shells: Vec<Vec2> = plan.interiors.iter().map(|i| v2(i.1)).collect();
+    for (k, line) in plan_lines.iter().enumerate() {
+        for side in [-1.0f32, 1.0] {
+            let pts = offset(line, side * BACK);
+            let keep = |p: Vec2| {
+                p.abs().max_element() < 104.0
+                    && p.distance(square) > sq_r + 9.0
+                    && p.distance(plaza) > 14.0
+                    && p.distance(tower) > 16.0
+                    && p.distance(arena) > ARENA_R + 18.0
+                    && p.distance(g) > 16.0
+                    && p.distance(mill) > 11.0
+                    && nearest(&canal_lines, p).0.distance(p) > 9.5
+                    && bridge_pts.iter().all(|q| q.distance(p) > 10.0)
+                    && shells.iter().all(|q| q.distance(p) > 8.0)
+                    && plan_lines
+                        .iter()
+                        .enumerate()
+                        .all(|(j, l)| j == k || near_line(l, p) > 9.5)
+            };
+            for run in clip_runs(&pts, &keep) {
+                if run.len() < 14 {
+                    continue;
+                }
+                let ends = [run[0], run[run.len() - 1]];
+                defs.push((
+                    run.iter()
+                        .step_by(4)
+                        .copied()
+                        .chain(run.last().copied())
+                        .collect(),
+                    SIDE_HALF,
+                ));
+                for e in ends {
+                    let join = plan_lines
+                        .iter()
+                        .flat_map(|l| l.iter().copied())
+                        .min_by(|a, c| a.distance(e).total_cmp(&c.distance(e)));
+                    if let Some(j) = join
+                        && j.distance(e) < 16.0
+                    {
+                        defs.push((vec![e, (e + j) * 0.5, j], SIDE_HALF));
+                    }
+                }
+            }
+        }
+    }
     let mut fields: Vec<Vec<f32>> = vec![];
     let mut street_lines: Vec<Vec<Vec2>> = vec![];
     let mut halves: Vec<f32> = vec![];
@@ -847,7 +940,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         halves.push(*half);
     }
     for l in plan.canal {
-        b.stream(&ctl(l), CANAL, WATER, 1.0, 0.3);
+        b.stream(&ctl(l), CANAL, WATER, CANAL_DEPTH, 1.0);
     }
     b.level.water.truncate(n_canal);
     let canal_field = canal_field.expect("canal");
@@ -856,6 +949,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     let to_road: Vec<f32> = (0..(w * d) as usize)
         .map(|i| fields.iter().map(|f| f[i]).fold(f32::MAX, f32::min))
         .collect();
+    drop(fields);
     let mut town = Town {
         to_road,
         canal: canal_field.distance.clone(),
@@ -865,7 +959,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             (tower, 9.0),
             (square, sq_r + 0.5),
             (plaza, 8.2),
-            (arena, ARENA_R + 10.0),
+            (arena, ARENA_R + 14.0),
             (g, 9.5),
             (mill, 6.5),
         ],
@@ -962,22 +1056,48 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         .find(|r| r.0 == "bw_workshop")
         .map(|r| local(r.1, r.2, 1.8, -1.4));
 
-    // Bell frames stand in small gaps of the street fronts, tall enough to read from afar.
+    // Objective bells stand in small squares set back into the street fronts: cobbles, lamps, a stall and planters, houses round them.
     let mut bell_at: Vec<(Vec2, &str)> = vec![];
     for (p, name) in plan.bells {
         let p = v2(p);
-        let (spot, face) = bell_spot(&street_lines, &halves, p);
-        let ok = !b.under_water(spot.x, spot.y, 1.5)
-            && town.canal[town.cell(spot)] > 6.0
-            && !town.placed.iter().any(|o| o.contains(spot, 2.5))
-            && spot.distance(arena) > ARENA_R + 10.0;
-        let (at, face) = if ok {
-            (spot, face)
-        } else {
-            (p, (square - p).normalize_or(Vec2::Y))
+        let taken: Vec<Vec2> = bell_at.iter().map(|x| x.0).collect();
+        let ok = |q: Vec2| {
+            let i = town.cell(q);
+            !b.under_water(q.x, q.y, 1.5)
+                && town.canal[i] > 8.0
+                && town.to_road[i] > 4.0
+                && !town.placed.iter().any(|o| o.contains(q, 5.0))
+                && !town.blocks.iter().any(|(c, r)| c.distance(q) < r + 3.0)
+                && q.distance(arena) > ARENA_R + 16.0
+                && taken.iter().all(|t| t.distance(q) > 14.0)
         };
-        b.put("bw_bell_frame", at.x, at.y, yaw_z(face), 1.0);
-        town.blocks.push((at, 3.4));
+        let (at, face) = bell_spot(&street_lines, &halves, p, &ok)
+            .unwrap_or((p, (square - p).normalize_or(Vec2::Y)));
+        let yaw = yaw_z(face);
+        let t = Vec2::new(-face.y, face.x);
+        b.paint_where(Surface::Cobble, |q, _| {
+            1.0 - smoothstep(4.6, 5.8, q.distance(at))
+        });
+        b.put("bw_bell_frame", at.x, at.y, yaw, 1.0);
+        for e in [-1.0f32, 1.0] {
+            let l = at + t * e * 4.0 - face * 2.4;
+            b.put("bw_lamp", l.x, l.y, 0.0, 1.0);
+            let st = at + t * e * 3.3 - face * 0.3;
+            if e < 0.0 {
+                b.put(
+                    ["bw_stall_a", "bw_stall_b", "bw_stall_c"][bell_at.len() % 3],
+                    st.x,
+                    st.y,
+                    yaw,
+                    1.0,
+                );
+            } else {
+                b.put("bw_planter", st.x, st.y, yaw, 1.0);
+            }
+        }
+        let tb = at - face * 3.4;
+        b.put("bw_barrels", tb.x, tb.y, yaw, 1.0);
+        town.blocks.push((at, 5.0));
         bell_at.push((at, name));
     }
 
@@ -1029,7 +1149,72 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         }
     }
 
-    // Street lamps at the road edges, bunting across the streets where both facades stand, stalls on the main street.
+    // Gardens behind the houses: a stone wall or a clipped hedge across the back, then orchard rows, right up to the walls.
+    for (c, yaw, k) in &homes {
+        let kd = &KINDS[*k];
+        let wall = b.rng.chance(0.5);
+        let mut x = -kd.w * 0.5 + 1.0;
+        while x < kd.w * 0.5 {
+            let p = local(*c, *yaw, x, kd.d * 0.5 + 1.9);
+            let i = town.cell(p);
+            if !town.covered(p)
+                && town.to_road[i] > 3.6
+                && town.canal[i] > 5.0
+                && !b.under_water(p.x, p.y, 0.6)
+                && b.is_free(p, 0.9)
+            {
+                if wall {
+                    let n = b.rng.below(3);
+                    b.put(
+                        ["wall_stone_0", "wall_stone_1", "wall_stone_2"][n],
+                        p.x,
+                        p.y,
+                        *yaw,
+                        1.0,
+                    );
+                } else {
+                    let tint = Vec3::new(0.86, 0.94, 0.8) * b.rng.range(0.85, 1.1);
+                    let y = b.height(p.x, p.y);
+                    let a = ["shrub_red", "shrub_gold", "shrub_orange"][b.rng.below(3)];
+                    b.put_at(a, Vec3::new(p.x, y, p.y), *yaw, 1.35, tint);
+                }
+            }
+            x += 2.0;
+        }
+        if b.rng.chance(0.55) {
+            for row in 0..2 {
+                let mut x = -kd.w * 0.5 + 1.5;
+                while x < kd.w * 0.5 {
+                    let p = local(
+                        *c,
+                        *yaw,
+                        x + b.rng.range(-0.4, 0.4),
+                        kd.d * 0.5 + 4.6 + row as f32 * 3.6,
+                    );
+                    let i = town.cell(p);
+                    if !town.covered(p)
+                        && town.to_road[i] > 4.5
+                        && town.canal[i] > 6.0
+                        && !b.under_water(p.x, p.y, 0.6)
+                        && b.is_free(p, 1.7)
+                    {
+                        let a = [
+                            "tree_red_0",
+                            "tree_orange_0",
+                            "tree_scarlet_0",
+                            "tree_gold_0",
+                        ][b.rng.below(4)];
+                        let sc = b.rng.range(0.55, 0.75);
+                        let ty = b.rng.range(0.0, TAU);
+                        b.put(a, p.x, p.y, ty, sc);
+                    }
+                    x += 3.6;
+                }
+            }
+        }
+    }
+
+    // Street lamps at the road edges, bunting across the streets where both facades stand.
     for (i, line) in street_lines.iter().enumerate() {
         let (half, tot) = (halves[i], length(line));
         let mut s = 5.0 + 3.0 * (i % 3) as f32;
@@ -1067,38 +1252,6 @@ pub fn generate(seed: u64, layout: u32) -> Level {
                     Vec3::ONE,
                 );
                 s += 14.0;
-            } else {
-                s += 3.0;
-            }
-        }
-    }
-    {
-        let main = &street_lines[0];
-        let tot = length(main);
-        let (mut s, mut side, mut k) = (9.0f32, 1.0f32, 0usize);
-        while s < tot - 10.0 {
-            let (q, t) = along(main, s);
-            let n = Vec2::new(-t.y, t.x) * side;
-            let p = q + n * 3.0;
-            let junction = street_lines
-                .iter()
-                .skip(1)
-                .any(|l| l.iter().any(|x| x.distance(p) < 6.5));
-            if !junction
-                && p.distance(square) > sq_r + 2.0
-                && !rooms.iter().any(|r| r.1.distance(p) < 7.0)
-                && !b.under_water(p.x, p.y, 0.6)
-            {
-                b.put(
-                    ["bw_stall_a", "bw_stall_b", "bw_stall_c"][k % 3],
-                    p.x,
-                    p.y,
-                    yaw_z(-n),
-                    1.0,
-                );
-                k += 1;
-                side = -side;
-                s += 17.0;
             } else {
                 s += 3.0;
             }
@@ -1156,22 +1309,234 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             }
         }
     }
+    let near = house_field(&town, 72.0);
 
-    // Canal quays on both banks, broken at the crossings, the gallery and the mill.
-    let bridge_pts: Vec<Vec2> = bridges.iter().map(|x| x.0).collect();
-    for line in &canal_lines {
-        for side in [-1.0f32, 1.0] {
-            let pts = offset(line, side * (CANAL + 0.9));
-            b.run(&["bw_quay"], &pts, 2.0, |m| {
-                g.distance(m) < 9.0
-                    || bridge_pts.iter().any(|q| q.distance(m) < 5.0)
-                    || mill.distance(m) < 7.0
-            });
+    // Field strips round the town, painted as crop and sown with wheat; barns and hay outside; a wall closes the edge.
+    {
+        let gr = &b.level.ground;
+        let (gw, gd) = (gr.width, gr.depth);
+        for iz in 0..gd {
+            for ix in 0..gw {
+                let i = b.level.ground.index(ix, iz);
+                let p = b.level.ground.position(ix, iz);
+                let strip = ((p.x * 0.8 + p.y * 0.6) / 9.0).floor() as i32;
+                if strip.rem_euclid(2) != 0
+                    || p.distance(arena) < ARENA_R + 14.0
+                    || p.abs().max_element() > HALF - 30.0
+                {
+                    continue;
+                }
+                let dh = near[town.cell(p)];
+                let a = smoothstep(9.0, 13.0, dh) * (1.0 - smoothstep(56.0, 70.0, dh));
+                let sf = &b.level.ground.splat[i];
+                if a > 0.0
+                    && sf[Surface::Cobble as usize] < 60
+                    && sf[Surface::Dirt as usize] < 120
+                    && !b.under_water(p.x, p.y, 0.5)
+                {
+                    b.paint(i, Surface::Crop, a);
+                }
+            }
+        }
+    }
+    b.scatter(1.7, |b, p, roll| {
+        let strip = ((p.x * 0.8 + p.y * 0.6) / 9.0).floor() as i32;
+        let dh = near[town.cell(p)];
+        if strip.rem_euclid(2) != 0
+            || !(11.0..64.0).contains(&dh)
+            || roll > 0.8
+            || p.distance(arena) < ARENA_R + 14.0
+            || p.abs().max_element() > HALF - 30.0
+            || b.level.ground.surface(p.x, p.y) != Surface::Crop
+            || b.under_water(p.x, p.y, 0.5)
+            || !b.is_free(p, 1.0)
+        {
+            return;
+        }
+        let k = b.rng.below(3);
+        let sc = b.rng.range(0.9, 1.25);
+        b.dress(
+            ["wheat_0", "wheat_1", "wheat_2"][k],
+            p.x,
+            p.y,
+            sc,
+            Vec3::ONE,
+        );
+    });
+    b.scatter(26.0, |b, p, roll| {
+        let dh = near[town.cell(p)];
+        if !(16.0..70.0).contains(&dh)
+            || roll > 0.7
+            || p.distance(arena) < ARENA_R + 16.0
+            || p.abs().max_element() > HALF - 34.0
+            || town.canal[town.cell(p)] < 8.0
+            || town.to_road[town.cell(p)] < 8.0
+            || !b.is_free(p, 8.0)
+            || b.under_water(p.x, p.y, 1.0)
+        {
+            return;
+        }
+        let yaw = b.rng.range(0.0, TAU);
+        b.put("barn", p.x, p.y, yaw, 1.0);
+        for _ in 0..3 {
+            let q = p + Vec2::new(b.rng.range(-9.0, 9.0), b.rng.range(-9.0, 9.0));
+            if q.distance(p) > 7.0 && b.is_free(q, 2.2) && town.canal[town.cell(q)] > 6.0 {
+                let a = if b.rng.chance(0.6) {
+                    "haystack"
+                } else {
+                    "haybale"
+                };
+                let ty = b.rng.range(0.0, TAU);
+                b.put(a, q.x, q.y, ty, 1.0);
+            }
+        }
+    });
+    // Orchard blocks on a lattice: rows of small trees close to the houses.
+    b.scatter(4.4, |b, p, roll| {
+        let dh = near[town.cell(p)];
+        let cell = ((p.x / 30.0).floor() as i32 * 7 + (p.y / 30.0).floor() as i32 * 13 + s as i32)
+            .rem_euclid(3);
+        if cell == 2
+            || !(7.0..60.0).contains(&dh)
+            || roll > 0.8
+            || p.distance(arena) < ARENA_R + 14.0
+            || p.abs().max_element() > HALF - 34.0
+            || town.canal[town.cell(p)] < 6.0
+            || town.to_road[town.cell(p)] < 5.0
+            || !b.is_free(p, 2.0)
+            || b.under_water(p.x, p.y, 1.0)
+            || paved(b, p)
+        {
+            return;
+        }
+        let a = [
+            "tree_red_0",
+            "tree_orange_0",
+            "tree_scarlet_0",
+            "tree_red_1",
+            "tree_orange_1",
+        ][b.rng.below(5)];
+        let sc = b.rng.range(0.6, 0.85);
+        let ty = b.rng.range(0.0, TAU);
+        b.put(a, p.x, p.y, ty, sc);
+    });
+    // The town wall: a ring of wall sections with a ditch of trees outside it; gaps where the festival ground and the water are.
+    {
+        let r = 110.0;
+        let ring = [
+            Vec2::new(-r, -r),
+            Vec2::new(r, -r),
+            Vec2::new(r, r),
+            Vec2::new(-r, r),
+            Vec2::new(-r, -r),
+        ];
+        let mut pts: Vec<Vec2> = vec![];
+        for w in ring.windows(2) {
+            let n = (w[0].distance(w[1]) / 2.0) as usize;
+            for k in 0..n {
+                pts.push(w[0].lerp(w[1], k as f32 / n as f32));
+            }
+        }
+        let wall_skip = |m: Vec2| {
+            b_under(&canal_lines, m)
+                || m.distance(arena) < ARENA_R + 44.0
+                || m.distance(v2(plan.exit)) < 12.0
+        };
+        let mut i = 0;
+        while i + 2 < pts.len() {
+            let (a, c) = (pts[i], pts[i + 2]);
+            let m = (a + c) * 0.5;
+            let dir = (c - a).normalize_or(Vec2::X);
+            i += 2;
+            if wall_skip(m) {
+                continue;
+            }
+            let y = b
+                .height(a.x, a.y)
+                .min(b.height(c.x, c.y))
+                .min(b.height(m.x, m.y));
+            b.put_at(
+                "bw_gwall",
+                Vec3::new(m.x, y, m.y),
+                yaw_x(dir),
+                1.0,
+                Vec3::ONE,
+            );
+            if b.rng.chance(0.55) {
+                let out = if m.x.abs() > m.y.abs() {
+                    Vec2::new(m.x.signum(), 0.0)
+                } else {
+                    Vec2::new(0.0, m.y.signum())
+                };
+                let o = m + out * 6.0;
+                if b.is_free(o, 2.0) {
+                    let a = ["conifer_0", "conifer_1", "tree_gold_1", "tree_red_2"][b.rng.below(4)];
+                    let (ty, sc) = (b.rng.range(0.0, TAU), b.rng.range(0.9, 1.2));
+                    b.put(a, o.x, o.y, ty, sc);
+                }
+            }
         }
     }
 
-    // Festival ground: stands and tents round the rim, striped poles and banners between, garlands on the poles.
+    // Canal quays on both banks, broken at the crossings, the gallery and the mill; punts and mooring posts.
+    for line in &canal_lines {
+        for side in [-1.0f32, 1.0] {
+            let pts = offset(line, side * (CANAL + 0.5));
+            let skip = |m: Vec2| {
+                g.distance(m) < 9.0
+                    || bridge_pts.iter().any(|q| q.distance(m) < 5.0)
+                    || mill.distance(m) < 7.0
+            };
+            b.run(&["bw_quay"], &pts, 2.0, skip);
+            let mut s = 5.0;
+            let tot = length(&pts);
+            while s < tot - 3.0 {
+                let (q, _) = along(&pts, s);
+                if !skip(q) && q.abs().max_element() < HALF - 12.0 {
+                    b.put_at("bw_post", Vec3::new(q.x, 0.6, q.y), 0.0, 1.0, Vec3::ONE);
+                }
+                s += 11.0;
+            }
+        }
+        let tot = length(line);
+        let mut s = 10.0;
+        while s < tot - 8.0 {
+            let (q, t) = along(line, s);
+            let q = q + Vec2::new(-t.y, t.x) * b.rng.range(-0.5, 0.5);
+            if g.distance(q) > 12.0
+                && bridge_pts.iter().all(|p| p.distance(q) > 8.0)
+                && mill.distance(q) > 10.0
+                && q.abs().max_element() < HALF - 14.0
+            {
+                let dy = b.rng.range(-0.06, 0.06);
+                b.put_at(
+                    "bw_punt",
+                    Vec3::new(q.x, WATER - 0.12, q.y),
+                    yaw_x(t) + dy,
+                    1.0,
+                    Vec3::ONE,
+                );
+            }
+            s += 19.0 + b.rng.range(0.0, 8.0);
+        }
+    }
+
+    // Festival ground: stands and tents round the rim, striped poles and banners between, garlands on the poles,
+    // lamps and stalls behind, a festival gate at the entry, the king's dais opposite and a ringed dance floor in the middle.
     let ring = |k: f32| arena + Vec2::new(k.cos(), k.sin());
+    let edir = Vec2::new(entry_angle.cos(), entry_angle.sin());
+    let ay0 = b.height(arena.x, arena.y);
+    b.put_at(
+        "bw_pavement",
+        Vec3::new(arena.x, ay0 + 0.02, arena.y),
+        0.0,
+        1.0,
+        Vec3::ONE,
+    );
+    let gate = arena + edir * (ARENA_R + 2.2);
+    b.put("bw_gate", gate.x, gate.y, yaw_z(-edir), 1.0);
+    let dais = arena - edir * (ARENA_R - 3.2);
+    b.put("bw_podium", dais.x, dais.y, yaw_z(edir), 1.0);
     for k in 0..16 {
         let a = k as f32 * TAU / 16.0 + 0.2;
         if angle_gap(a, entry_angle) < 0.5 {
@@ -1181,9 +1546,21 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         if k % 2 == 0 {
             let p = arena + dir * 29.5;
             b.put("bw_stand", p.x, p.y, yaw_z(-dir), 1.0);
+            let l = arena + dir * 26.8 + Vec2::new(-dir.y, dir.x) * 3.2;
+            b.put("bw_lamp", l.x, l.y, 0.0, 1.0);
+            let st = arena + dir * 38.0;
+            b.put(
+                ["bw_stall_a", "bw_stall_b", "bw_stall_c"][(k / 2) % 3],
+                st.x,
+                st.y,
+                yaw_z(-dir),
+                1.0,
+            );
         } else {
             let p = arena + dir * 31.8;
             b.put("bw_tent", p.x, p.y, yaw_z(-dir), 1.0);
+            let q = arena + dir * 38.5;
+            b.put("bw_tent", q.x, q.y, yaw_z(-dir), 1.0);
         }
     }
     let mut poles: Vec<Option<Vec2>> = vec![];
@@ -1215,7 +1592,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     }
     b.landmark("Festival Ground", "objective", arena.x, arena.y);
 
-    // Gardens, rim woods and ground cover. Conifers and open grass keep to the outer edge; the town's own ground is paved or dirt.
+    // Rim woods and ground cover. Conifers and open grass keep to the outer edge; the town's own ground is paved or dirt.
     b.scatter(7.0, |b, p, roll| {
         let edge = p.abs().max_element();
         let wood = smoothstep(
@@ -1223,8 +1600,8 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             HALF - 28.0,
             edge + fbm(p.x * 0.04, p.y * 0.04, 2, s + 6) * 14.0,
         );
-        let garden = b.is_free(p, 2.4) && !b.is_free(p, 5.0);
-        if (roll > wood * 0.9 + 0.02 && !(garden && roll < 0.2))
+        if roll > wood * 0.9 + 0.01
+            || near[town.cell(p)] < 16.0
             || town.to_road[town.cell(p)] < 6.0
             || !b.is_free(p, 2.2)
             || b.under_water(p.x, p.y, 0.6)
@@ -1249,6 +1626,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     b.scatter(9.0, |b, p, roll| {
         if roll > 0.45
             || town.to_road[town.cell(p)] < 3.4
+            || near[town.cell(p)] < 9.0
             || !b.is_free(p, 0.9)
             || paved(b, p)
             || p.distance(arena) < ARENA_R + 6.0
@@ -1269,7 +1647,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     });
     b.scatter(2.3, |b, p, roll| {
         let d = canal_field.distance[town.cell(p)];
-        if d > 2.0 && d < 3.2 && roll > 0.3 && b.is_free(p, 0.4) {
+        if d > 2.0 && d < 3.2 && roll > 0.3 && b.is_free(p, 0.4) && !b.under_water(p.x, p.y, -0.1) {
             b.dress("reeds", p.x, p.y, 0.9, Vec3::ONE);
         }
     });
@@ -1279,6 +1657,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             || town.to_road[town.cell(p)] < 1.5
             || p.distance(arena) < ARENA_R + 3.0
             || paved(b, p)
+            || b.level.ground.surface(p.x, p.y) == Surface::Crop
             || !b.is_free(p, 1.2)
         {
             return;
@@ -1311,36 +1690,68 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         nearest_walkable(&nav, Vec3::new(p.x, 0.0, p.y), r).map(|q| Vec2::new(q.x, q.z))
     };
 
+    let mut rng = b.rng.fork("treasure");
+    let mut cands: Vec<Vec2> = vec![];
+    for (line, half) in street_lines.iter().zip(&halves) {
+        let tot = length(line);
+        let mut s = 1.0;
+        while s < tot {
+            let (q, t) = along(line, s);
+            let n = Vec2::new(-t.y, t.x);
+            for off in [0.0, half * 0.55, -half * 0.55, half + 0.6, -(half + 0.6)] {
+                let p = q + n * off;
+                if nav.walkable(p.x, p.y)
+                    && !b.under_water(p.x, p.y, 0.6)
+                    && p.distance(square) > sq_r
+                {
+                    cands.push(p);
+                }
+            }
+            s += 1.5;
+        }
+    }
+    rng.shuffle(&mut cands);
+    // Nearest walkable ground at growing radii, then the first street spot: every site lands somewhere reachable.
+    let snap_far = |p: Vec2| -> Vec2 {
+        for r in [8.0, 16.0, 32.0, 64.0, 128.0] {
+            if let Some(q) = snap(p, r) {
+                return q;
+            }
+        }
+        cands.first().copied().unwrap_or(start)
+    };
     for (at, name) in &bell_at {
-        let q = snap(*at, 6.0).unwrap_or(*at);
+        let q = snap_far(*at);
         b.site(SiteKind::Objective, q.x, q.y, 0.0, name);
         b.landmark(name, "objective", q.x, q.y);
-        b.encounter(q.x, q.y, 12.0);
-    }
-    for p in plan.encounters {
-        let q = snap(v2(*p), 6.0).unwrap_or(v2(*p));
         b.encounter(q.x, q.y, 14.0);
     }
-    if let Some(m) = snap(v2(plan.merchant), 10.0) {
-        b.site(SiteKind::Merchant, m.x, m.y, 0.0, "Tinker's cart");
-        b.landmark("Tinker", "merchant", m.x, m.y);
+    for p in plan.encounters {
+        let q = snap_far(v2(*p));
+        b.encounter(q.x, q.y, 16.0);
     }
-    if let Some(e) = snap(v2(plan.exit), 14.0) {
-        b.site(SiteKind::Exit, e.x, e.y, 0.0, "Road to the Ferry");
-    }
+    let m = snap_far(v2(plan.merchant));
+    b.site(SiteKind::Merchant, m.x, m.y, 0.0, "Tinker's cart");
+    b.landmark("Tinker", "merchant", m.x, m.y);
+    let e = snap_far(v2(plan.exit));
+    b.site(SiteKind::Exit, e.x, e.y, 0.0, "Road to the Ferry");
     let ay = b.height(arena.x, arena.y);
-    if let Some(gate) = snap(arena, 3.0) {
-        b.site(SiteKind::BossGate, gate.x, gate.y, 0.0, "Festival King");
-    }
+    let gate = snap_far(arena);
+    b.site(SiteKind::BossGate, gate.x, gate.y, 0.0, "Festival King");
     b.level.boss_arena = EncounterArea {
         center: Vec3::new(arena.x, ay, arena.y),
         radius: ARENA_R,
         spawn_points: vec![],
     };
 
-    // Treasure: interiors first, then the streets and the banks.
-    let mut rng = b.rng.fork("treasure");
-    let mut found: Vec<Vec2> = vec![];
+    // Treasure: interiors first, then spots found by a fixed walk along every street at several offsets, which only
+    // loosens its spacing and distance limits when nothing fits, so every site is always placed.
+    let mut found: Vec<Vec2> = b
+        .level
+        .sites
+        .iter()
+        .map(|x| Vec2::new(x.position.x, x.position.z))
+        .collect();
     let to_road = &town.to_road;
     let mut place = |b: &mut Builder,
                      kind: SiteKind,
@@ -1349,28 +1760,31 @@ pub fn generate(seed: u64, layout: u32) -> Level {
                      hi: f32,
                      near: Option<Vec2>|
      -> bool {
-        if let Some(c) = near.and_then(|c| snap(c, 2.0))
-            && !found.iter().any(|q| q.distance(c) < 8.0)
+        if let Some(c) = near.and_then(|c| snap(c, 3.0))
+            && !found.iter().any(|q| q.distance(c) < 4.0)
         {
             found.push(c);
             b.site(kind, c.x, c.y, rng.range(0.0, TAU), name);
             return true;
         }
-        for _ in 0..800 {
-            let p = Vec2::new(rng.range(-115.0, 115.0), rng.range(-100.0, 80.0));
-            let dd = to_road[town_cell(w, d, p)];
-            if dd < lo
-                || dd > hi
-                || !nav.walkable(p.x, p.y)
-                || b.under_water(p.x, p.y, 0.6)
-                || p.distance(square) < sq_r
-                || found.iter().any(|q| q.distance(p) < 22.0)
-            {
-                continue;
+        for (sep, ranged) in [
+            (22.0, true),
+            (12.0, true),
+            (6.0, true),
+            (6.0, false),
+            (2.5, false),
+            (0.8, false),
+            (0.0, false),
+        ] {
+            for p in &cands {
+                let dd = to_road[town_cell(w, d, *p)];
+                if (ranged && (dd < lo || dd > hi)) || found.iter().any(|q| q.distance(*p) < sep) {
+                    continue;
+                }
+                found.push(*p);
+                b.site(kind, p.x, p.y, rng.range(0.0, TAU), name);
+                return true;
             }
-            found.push(p);
-            b.site(kind, p.x, p.y, rng.range(0.0, TAU), name);
-            return true;
         }
         false
     };
@@ -1438,8 +1852,14 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         );
     }
 
-    b.level.player_yaw = yaw_z(tower - start);
+    // The player looks from the start to the tower: the engine's forward is (-sin yaw, -cos yaw).
+    b.level.player_yaw = (start.x - tower.x).atan2(start.y - tower.y);
     b.finish()
+}
+
+/// Whether `m` lies within 14 m of any canal centre line.
+fn b_under(canal: &[Vec<Vec2>], m: Vec2) -> bool {
+    canal.iter().any(|l| near_line(l, m) < 14.0)
 }
 
 /// Index of the grid vertex nearest `p` in a `w` by `d` grid centred on the origin.
@@ -1458,13 +1878,39 @@ mod tests {
             for seed in 1..=6 {
                 let l = generate(seed, layout);
                 let count = |k: SiteKind| l.sites.iter().filter(|s| s.kind == k).count();
-                assert_eq!(count(SiteKind::Objective), 3);
-                assert_eq!(count(SiteKind::Merchant), 1);
-                assert_eq!(count(SiteKind::BossGate), 1);
-                assert_eq!(count(SiteKind::Exit), 1);
-                assert!((3..=4).contains(&count(SiteKind::Chest)));
-                assert_eq!(count(SiteKind::LargeChest), 2);
-                assert!(count(SiteKind::Breakable) >= 6);
+                assert_eq!(
+                    count(SiteKind::Objective),
+                    3,
+                    "layout {layout} seed {seed}: Objective"
+                );
+                assert_eq!(
+                    count(SiteKind::Merchant),
+                    1,
+                    "layout {layout} seed {seed}: Merchant"
+                );
+                assert_eq!(
+                    count(SiteKind::BossGate),
+                    1,
+                    "layout {layout} seed {seed}: BossGate"
+                );
+                assert_eq!(
+                    count(SiteKind::Exit),
+                    1,
+                    "layout {layout} seed {seed}: Exit"
+                );
+                assert!(
+                    (3..=4).contains(&count(SiteKind::Chest)),
+                    "layout {layout} seed {seed}: Chest"
+                );
+                assert_eq!(
+                    count(SiteKind::LargeChest),
+                    2,
+                    "layout {layout} seed {seed}: LargeChest"
+                );
+                assert!(
+                    count(SiteKind::Breakable) >= 6,
+                    "layout {layout} seed {seed}: Breakable"
+                );
                 assert!(l.encounters.len() >= 7, "layout {layout} seed {seed}");
                 assert!(l.placements.len() <= 60_000);
                 assert!(l.nav.walkable(l.player_start.x, l.player_start.z));

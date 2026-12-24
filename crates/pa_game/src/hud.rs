@@ -1,14 +1,17 @@
 //! The in-game interface, laid out on a 941-line screen like the reference.
 
 use crate::actors::snake;
+use crate::boss_show;
 use crate::session::{Frame, Session, rarity_color};
 use glam::{Vec2, Vec3};
 use pa_render::Gpu;
 use pa_render::ui::{Align, Face, Rect, UiAtlas, UiBatch};
-use pa_sim::CharacterId;
+use pa_sim::events::Side;
 use pa_sim::items;
+use pa_sim::legacy::Growth;
 use pa_sim::math::{angle_delta, yaw_of};
 use pa_sim::sites::ObjectiveTask;
+use pa_sim::{CharacterId, Skill};
 use pa_world::{RegionId, SiteKind};
 
 pub const INK: [f32; 4] = [0.094, 0.102, 0.173, 1.0];
@@ -31,6 +34,8 @@ pub struct Pen<'a> {
     pub k: f32,
     pub w: f32,
     pub h: f32,
+    /// Text over the world sits on a solid plate (high contrast).
+    pub plated: bool,
 }
 
 impl<'a> Pen<'a> {
@@ -50,6 +55,7 @@ impl<'a> Pen<'a> {
             k,
             w: size.0 as f32 / k,
             h: size.1 as f32 / k,
+            plated: false,
         }
     }
 
@@ -116,6 +122,21 @@ impl<'a> Pen<'a> {
         c: [f32; 4],
         t: &str,
     ) {
+        if self.plated {
+            let tw = self.width(face, px, t);
+            let x0 = match a {
+                Align::Left => x,
+                Align::Center => x - tw / 2.0,
+                Align::Right => x - tw,
+            };
+            self.fill(
+                x0 - 6.0,
+                y - 2.0,
+                tw + 12.0,
+                px * 1.15,
+                fade(INK, 0.92 * c[3]),
+            );
+        }
         let d = (px * 0.07).max(1.2);
         for (ox, oy) in [(-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d), (d * 0.7, d * 0.9)] {
             self.text(face, px, x + ox, y + oy, a, fade(INK, c[3]), t);
@@ -151,6 +172,8 @@ impl<'a> Pen<'a> {
 /// Labels of the current bindings, shown on key caps.
 #[derive(Clone)]
 pub struct KeyNames {
+    pub primary: String,
+    pub secondary: String,
     pub abilities: [String; 4],
     pub interact: String,
 }
@@ -158,9 +181,21 @@ pub struct KeyNames {
 impl Default for KeyNames {
     fn default() -> Self {
         KeyNames {
+            primary: "LMB".into(),
+            secondary: "RMB".into(),
             abilities: ["Q", "E", "SHIFT", "R"].map(String::from),
             interact: "F".into(),
         }
+    }
+}
+
+/// Icon of the ammunition each character carries.
+fn ammo_icon(s: &Session) -> &'static str {
+    match s.sim.state.config.character {
+        CharacterId::OrchardWitch => "ammo_seed",
+        CharacterId::Reaper => "ammo_scythe",
+        CharacterId::Huntsman => "ammo_arrow",
+        CharacterId::Scarecrow => "ammo_crow",
     }
 }
 
@@ -177,7 +212,6 @@ fn region_art(r: RegionId) -> (&'static str, &'static str) {
 /// Text in ordinary words for the site in reach.
 fn prompt(s: &Session) -> Option<(String, bool, f32)> {
     let i = s.sim.interaction()?;
-    let site = &s.sim.level().sites[i.site as usize];
     let price = if i.price > 0 {
         format!("  {} coins", i.price)
     } else {
@@ -197,12 +231,19 @@ fn prompt(s: &Session) -> Option<(String, bool, f32)> {
         SiteKind::Breakable => "Break",
         SiteKind::BossGate => "Ring",
         SiteKind::Exit => "Take",
+        SiteKind::Heirloom => match s.sim.plot(i.site as usize).map(|p| p.growth) {
+            Some(Growth::Empty) => "Plant",
+            _ => "Pick from",
+        },
+        SiteKind::Cask if s.sim.cask_pays() => "Draw from",
+        SiteKind::Cask => "Lay coins in",
+        SiteKind::Grave => "Take back from",
     };
-    let name = site
-        .name
+    let label = s.sim.site_label(i.site as usize);
+    let name = label
         .chars()
         .next()
-        .map(|c| c.to_lowercase().collect::<String>() + &site.name[c.len_utf8()..])
+        .map(|c| c.to_lowercase().collect::<String>() + &label[c.len_utf8()..])
         .unwrap_or_default();
     Some((
         format!("{verb} the {name}{price}"),
@@ -217,6 +258,8 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
     let (w, h) = (p.w, p.h);
     let size = Vec2::new(w, h);
 
+    boss_show::exposure(p, &s.sim);
+    boss_show::fog(p, s.cues.fog);
     // Bars and numbers in the world.
     for (id, e) in st.enemies.iter() {
         if e.health >= e.max_health && e.elite.is_none() && e.shield <= 0.0
@@ -287,10 +330,30 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
 
     // Place and task.
     let (emblem, task) = region_art(st.region);
-    p.plate("plate", 60.0, 11.0, 236.0, 48.0, 13.0, WHITE);
-    p.plate("plate", 60.0, 54.0, 252.0, 42.0, 13.0, WHITE);
+    let gate = st.objective.complete();
+    let gifts = st.exit_open && !st.choices.is_empty();
+    let task = if gifts {
+        "Choose your reward"
+    } else if st.exit_open {
+        "Take the road onward"
+    } else if let Some(b) = &st.boss {
+        b.boss.def().title
+    } else if gate {
+        boss_show::gate_task(st.region)
+    } else {
+        task
+    };
+    // Both plates grow with what is written on them.
+    let count = !gate && st.boss.is_none() && !st.exit_open;
+    let name = p.width(Face::Title, 28.0, st.region.name());
+    let sprig = name < 150.0;
+    let top = 38.0 + name + if sprig { 50.0 } else { 22.0 };
+    let below = 59.0 + p.width(Face::Body, 19.0, task) + if count { 56.0 } else { 20.0 };
+    let below = below.max(252.0);
+    p.plate("plate", 60.0, 11.0, top.max(236.0), 48.0, 13.0, WHITE);
+    p.plate("plate", 60.0, 54.0, below, 42.0, 13.0, WHITE);
     p.image(emblem, 6.0, 8.0, 88.0, 88.0, WHITE);
-    let tw = p.text(
+    p.text(
         Face::Title,
         28.0,
         98.0,
@@ -299,31 +362,40 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
         CREAM,
         st.region.name(),
     );
-    if tw < 150.0 {
-        p.image("leaf_sprig", 104.0 + tw, 16.0, 40.0, 40.0, WHITE);
+    if sprig {
+        p.image("leaf_sprig", 104.0 + name, 16.0, 40.0, 40.0, WHITE);
     }
-    let gate = st.objective.complete();
-    let task = if st.exit_open {
-        "Take the road onward"
-    } else if st.boss.is_some() {
-        "Lay the keeper to rest"
-    } else if gate {
-        "Ring the harvest bell"
-    } else {
-        task
-    };
     p.image("diamond", 94.0, 65.0, 19.0, 19.0, WHITE);
     p.text(Face::Body, 19.0, 119.0, 64.0, Align::Left, CREAM, task);
-    if !gate {
+    if count {
         p.text(
             Face::Body,
             19.0,
-            298.0,
+            46.0 + below,
             64.0,
             Align::Right,
             CREAM,
             &format!("{}/{}", st.objective.done, st.objective.total),
         );
+    }
+
+    if let Some(hint) = s.sim.boss_hint() {
+        let lines = p.wrap(Face::Body, 17.0, 290.0, hint);
+        let tall = 16.0 + lines.len() as f32 * 21.0;
+        p.plate("plate", 60.0, 98.0, 318.0, tall, 13.0, WHITE);
+        for (i, l) in lines.iter().enumerate() {
+            let y = 105.0 + i as f32 * 21.0;
+            p.text(Face::Body, 17.0, 76.0, y, Align::Left, CREAM, l);
+        }
+    }
+    if let Some(at) = s.sim.weak_point()
+        && let Some((q, _)) = Session::project(&f.camera, size, at)
+    {
+        // Four marks that close on the open weak point.
+        let r = 26.0 + 5.0 * (s.time * 9.0).sin();
+        for (x, y) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+            p.turned("diamond", q.x + x * r, q.y + y * r, 15.0, 0.0, GOLD);
+        }
     }
 
     items_row(p, s);
@@ -363,12 +435,32 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
         &me.coins.to_string(),
     );
 
+    if st.legacy.seeds > 0 {
+        p.plate("plate", x, 98.0, 102.0, 42.0, 11.0, WHITE);
+        p.image("seedling", x + 8.0, 99.0, 36.0, 36.0, WHITE);
+        p.text(
+            Face::Body,
+            22.0,
+            x + 88.0,
+            107.0,
+            Align::Right,
+            CREAM,
+            &st.legacy.seeds.to_string(),
+        );
+    }
+
     vitals(p, s, h);
     abilities(p, s, keys);
+    second(p, s, keys);
+    if s.cues.explain || s.cues.cards > 0.0 {
+        cards(p, s, keys);
+    } else {
+        lesson(p, s);
+    }
 
     // Weapon.
     p.plate("plate", w - 190.0, h - 80.0, 164.0, 60.0, 15.0, WHITE);
-    p.image("seedling", w - 184.0, h - 80.0, 58.0, 58.0, WHITE);
+    p.image(ammo_icon(s), w - 184.0, h - 80.0, 58.0, 58.0, WHITE);
     let low = me.ammo == 0 || s.cues.denied[4] > 0.0;
     p.text(
         Face::Body,
@@ -384,6 +476,7 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
     // Aim and hits.
     let c = size / 2.0;
     p.turned("crosshair", c.x, c.y, 42.0, 0.0, WHITE);
+    s.chain.draw(p, me, c, s.time, s.comfort());
     let hit = s.cues.hit.max(s.cues.kill);
     if hit > 0.0 {
         let color = if s.cues.kill > 0.0 {
@@ -473,31 +566,7 @@ pub fn draw(p: &mut Pen, s: &Session, f: &Frame, keys: &KeyNames, alpha: f32) {
             text,
         );
     }
-    if let Some(b) = &st.boss
-        && let Some(e) = st.enemies.get(b.enemy)
-    {
-        let d = b.boss.def();
-        let bw = 620.0;
-        p.outlined(Face::Title, 26.0, c.x, 104.0, Align::Center, CREAM, d.title);
-        p.fill(c.x - bw / 2.0 - 4.0, 136.0, bw + 8.0, 22.0, INK);
-        p.bar(
-            "fill_boss",
-            c.x - bw / 2.0,
-            140.0,
-            bw,
-            14.0,
-            e.health / e.max_health,
-        );
-        for ph in &d.phases[1..] {
-            p.fill(
-                c.x - bw / 2.0 + bw * ph.from_health - 1.5,
-                136.0,
-                3.0,
-                22.0,
-                CREAM,
-            );
-        }
-    }
+    boss_show::bar(p, &s.sim, c.x);
     let mut y = h * 0.34;
     for (id, age) in s.cues.gained.iter().rev().take(3) {
         let d = items::def(*id);
@@ -539,7 +608,9 @@ fn items_row(p: &mut Pen, s: &Session) {
     } else {
         (50.0, 13)
     };
-    for (i, it) in held.iter().take(per_row * 3).enumerate() {
+    // The bar of a boss takes the place of the third row.
+    let rows = if s.sim.state.boss.is_some() { 2 } else { 3 };
+    for (i, it) in held.iter().take(per_row * rows).enumerate() {
         let n = held.len().min(per_row);
         let x = p.w / 2.0 - n as f32 * (size + 5.0) / 2.0 + (i % per_row) as f32 * (size + 5.0);
         let y = 7.0 + (i / per_row) as f32 * (size + 4.0);
@@ -571,13 +642,16 @@ fn corner_map(p: &mut Pen, s: &Session, f: &Frame) {
     ));
     p.ui.map(rect, [c.x - d, c.y - d, c.x + d, c.y + d], WHITE);
     let st = &s.sim.state;
-    for (site, state) in s.sim.level().sites.iter().zip(&st.sites) {
+    for (n, (site, state)) in s.sim.level().sites.iter().zip(&st.sites).enumerate() {
         let open = state.uses > 0;
         let icon = match site.kind {
             SiteKind::Objective if state.progress < 1.0 => "map_objective",
             SiteKind::Chest | SiteKind::LargeChest if open => "map_chest",
             SiteKind::Secret if open && state.discovered => "map_chest",
             SiteKind::Merchant => "map_merchant",
+            SiteKind::Heirloom if s.sim.legacy_open(n) => "map_shrine",
+            SiteKind::Cask => "map_chest",
+            SiteKind::Grave if open => "map_objective",
             SiteKind::SacrificeShrine
             | SiteKind::ChallengeShrine
             | SiteKind::ItemChoice
@@ -592,7 +666,7 @@ fn corner_map(p: &mut Pen, s: &Session, f: &Frame) {
         };
         let mut v = Vec2::new(site.position.x - at.x, site.position.z - at.z) / span * (r - 6.0);
         let goal = match site.kind {
-            SiteKind::Objective => true,
+            SiteKind::Objective | SiteKind::Grave => true,
             SiteKind::BossGate => st.objective.complete(),
             SiteKind::Exit => true,
             _ => false,
@@ -749,19 +823,40 @@ fn abilities(p: &mut Pen, s: &Session, keys: &KeyNames) {
     let def = s.sim.character();
     let (size, gap) = (100.0, 15.5);
     let y = p.h - 134.0;
+    let steady = s.feel.reduced_motion || !s.feel.flashes;
     for i in 0..4 {
         let slot = &me.abilities[i];
         let x = p.w / 2.0 - 226.0 + i as f32 * (size + gap);
         let poor = me.resource < def.abilities[i].cost;
         let ready = slot.charges > 0;
-        let dim = if ready && !poor {
+        let dim = if ready && !poor || i == 3 && me.empowered > 0 {
             WHITE
         } else {
             [0.50, 0.50, 0.56, 1.0]
         };
-        let hot = s.cues.ready[i] > 0.0;
+        let running = i == 3 && me.empowered > 0;
+        // A finisher at hand glows until it is used.
+        let waits = i == 3 && ready && !poor && !running;
+        let hot = s.cues.ready[i] > 0.0 || waits || running;
         let nudge = (s.cues.denied[i] * 18.0).sin() * 4.0 * s.cues.denied[i];
         let x = x + nudge;
+        if waits {
+            let beat = if steady {
+                0.7
+            } else {
+                0.5 + 0.5 * (s.time * 3.0).sin()
+            };
+            let g = 6.0 + 5.0 * beat;
+            p.plate(
+                "plate_hot",
+                x - g,
+                y - g,
+                size + 2.0 * g,
+                size + 2.0 * g,
+                19.0,
+                fade(WHITE, 0.30 + 0.35 * beat),
+            );
+        }
         p.plate(
             if hot { "plate_hot" } else { "plate" },
             x,
@@ -769,7 +864,7 @@ fn abilities(p: &mut Pen, s: &Session, keys: &KeyNames) {
             size,
             size,
             17.0,
-            if ready {
+            if ready || running {
                 WHITE
             } else {
                 [0.78, 0.76, 0.78, 1.0]
@@ -788,7 +883,9 @@ fn abilities(p: &mut Pen, s: &Session, keys: &KeyNames) {
             size - 26.0,
             dim,
         );
-        if !ready && slot.cooldown_total > 0.0 {
+        if running {
+            remaining(p, s, x + size / 2.0, y + size / 2.0);
+        } else if !ready && slot.cooldown_total > 0.0 {
             let r = p.px(Rect::new(x + 9.0, y + 9.0, size - 18.0, size - 18.0));
             p.ui.sweep(
                 r,
@@ -821,5 +918,175 @@ fn abilities(p: &mut Pen, s: &Session, keys: &KeyNames) {
             );
         }
         keycap(p, x + size / 2.0, y + size, &keys.abilities[i], 1.0);
+    }
+}
+
+/// Ring of diamonds round the finisher's icon that goes out as its time does, with the seconds left.
+fn remaining(p: &mut Pen, s: &Session, cx: f32, cy: f32) {
+    const BEADS: u32 = 28;
+    let left = s.sim.state.player.empowered;
+    // A run resumed in the middle of one does not know its length.
+    let share = left as f32 / s.cues.finisher.max(left).max(1) as f32;
+    for i in 0..BEADS {
+        let a = i as f32 / BEADS as f32 * std::f32::consts::TAU;
+        let lit = (i as f32) < share * BEADS as f32;
+        p.turned(
+            "diamond",
+            cx + a.sin() * 56.0,
+            cy - a.cos() * 56.0,
+            if lit { 13.0 } else { 7.0 },
+            -a,
+            if lit { WHITE } else { fade(DIM, 0.6) },
+        );
+    }
+    p.outlined(
+        Face::Title,
+        27.0,
+        cx,
+        cy + 10.0,
+        Align::Center,
+        GOLD,
+        &format!("{:.0}", (left as f32 / 60.0).ceil()),
+    );
+}
+
+/// The second attack beside the abilities: its rest, and for the Witch the seeds that wait for it.
+fn second(p: &mut Pen, s: &Session, keys: &KeyNames) {
+    let st = &s.sim.state;
+    let me = &st.player;
+    let size = 76.0;
+    let (x, y) = (p.w / 2.0 + 252.0, p.h - 110.0);
+    let x = x + (s.cues.denied[5] * 18.0).sin() * 4.0 * s.cues.denied[5];
+    let seeds = st
+        .projectiles
+        .iter()
+        .filter(|(_, q)| q.planted && q.side == Side::Player && q.fuse.is_none())
+        .count();
+    let witch = st.config.character == CharacterId::OrchardWitch;
+    let armed = witch && seeds > 0;
+    p.plate(
+        if armed { "plate_hot" } else { "plate" },
+        x,
+        y,
+        size,
+        size,
+        13.0,
+        WHITE,
+    );
+    let icon = if witch { "seedling" } else { ammo_icon(s) };
+    let swell = if armed { 5.0 * s.seed_pulse() } else { 0.0 };
+    p.image(
+        icon,
+        x + 11.0 - swell / 2.0,
+        y + 7.0 - swell / 2.0,
+        size - 22.0 + swell,
+        size - 22.0 + swell,
+        if witch && !armed {
+            [0.50, 0.50, 0.56, 1.0]
+        } else {
+            WHITE
+        },
+    );
+    let slot = &me.secondary;
+    if slot.charges == 0 && slot.cooldown_total > 0.0 {
+        let r = p.px(Rect::new(x + 7.0, y + 7.0, size - 14.0, size - 14.0));
+        p.ui.sweep(
+            r,
+            slot.cooldown / slot.cooldown_total,
+            [0.06, 0.07, 0.13, 0.66],
+        );
+    }
+    if witch {
+        p.outlined(
+            Face::Title,
+            29.0,
+            x + size - 5.0,
+            y - 8.0,
+            Align::Right,
+            if armed { GOLD } else { DIM },
+            &seeds.to_string(),
+        );
+    } else if me.tally > 0 {
+        let name = s.sim.character().passive.name;
+        p.outlined(
+            Face::Body,
+            19.0,
+            x + size / 2.0,
+            y - 26.0,
+            Align::Center,
+            GOLD,
+            &format!("{name} ×{}", me.tally),
+        );
+    }
+    keycap(p, x + size / 2.0, y + size, &keys.secondary, 0.85);
+}
+
+/// Name and sentence of an ability that is still new, over the ability bar.
+fn lesson(p: &mut Pen, s: &Session) {
+    let Some((skill, age)) = s.cues.lesson else {
+        return;
+    };
+    let def = s.sim.character().skill(skill);
+    let a = (age * 8.0).min(1.0) * ((crate::session::LESSON - age) * 2.0).clamp(0.0, 1.0);
+    let tw = p
+        .width(Face::Body, 21.0, def.sentence)
+        .max(p.width(Face::Title, 25.0, def.name));
+    let (w, cx, y) = (tw + 48.0, p.w / 2.0, p.h - 232.0);
+    p.plate("plate", cx - w / 2.0, y, w, 70.0, 14.0, fade(WHITE, a));
+    p.text(
+        Face::Title,
+        25.0,
+        cx,
+        y + 8.0,
+        Align::Center,
+        fade(GOLD, a),
+        def.name,
+    );
+    p.text(
+        Face::Body,
+        21.0,
+        cx,
+        y + 37.0,
+        Align::Center,
+        fade(CREAM, a),
+        def.sentence,
+    );
+}
+
+/// Every skill as a card over the ability bar: key, name and what it does.
+fn cards(p: &mut Pen, s: &Session, keys: &KeyNames) {
+    let def = s.sim.character();
+    let gap = 8.0;
+    let w = ((p.w - 40.0).min(1500.0) - gap * 5.0) / 6.0;
+    let h = 222.0;
+    let (x0, y) = (p.w / 2.0 - w * 3.0 - gap * 2.5, p.h - 196.0 - h);
+    for (i, skill) in Skill::ALL.into_iter().enumerate() {
+        let d = def.skill(skill);
+        let key = match skill {
+            Skill::Primary => &keys.primary,
+            Skill::Secondary => &keys.secondary,
+            Skill::Ability(k) => &keys.abilities[k as usize],
+        };
+        let x = x0 + i as f32 * (w + gap);
+        p.plate("panel", x, y, w, h, 12.0, WHITE);
+        let icon = format!("ability_{}", snake(d.name));
+        let icon = match skill {
+            Skill::Ability(_) if p.atlas.image_size(&icon).is_some() => icon.as_str(),
+            Skill::Secondary if def.id == CharacterId::OrchardWitch => "seedling",
+            _ => ammo_icon(s),
+        };
+        p.image(icon, x + 14.0, y + 12.0, 52.0, 52.0, WHITE);
+        let cap = p.width(Face::Title, 21.0, key) + 17.0;
+        keycap(p, x + w - 14.0 - cap.max(33.0) / 2.0, y + 36.0, key, 1.0);
+        let mut ty = y + 70.0;
+        for l in p.wrap(Face::Title, 20.0, w - 28.0, d.name) {
+            p.text(Face::Title, 20.0, x + 14.0, ty, Align::Left, GOLD, &l);
+            ty += 22.0;
+        }
+        ty += 3.0;
+        for l in p.wrap(Face::Body, 17.0, w - 28.0, d.sentence) {
+            p.text(Face::Body, 17.0, x + 14.0, ty, Align::Left, CREAM, &l);
+            ty += 20.5;
+        }
     }
 }

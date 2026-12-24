@@ -1,11 +1,25 @@
-//! Plays the game through the same input a person has: looks with a limited hand, dodges what it notices,
-//! collects, buys, finds the way and rings the bell. Used to verify whole runs and to weigh balance.
+//! Two players. `player::Player` is the artificial one: it sees, reacts and moves its hands as a person does.
+//! `Bot`, the oracle, reads the simulation and serves balance work.
+//!
+//! What follows here is the oracle: it plays through the same input a person has, looks with a limited hand, dodges
+//! what it notices, collects, buys, finds the way and rings the bell.
+
+pub mod errands;
+pub mod eyes;
+pub mod fight;
+pub mod hands;
+pub mod memory;
+pub mod mind;
+pub mod player;
+pub mod tape;
+pub mod travel;
 
 use glam::{Vec2, Vec3};
 use pa_sim::enemy::attack::Pattern;
 use pa_sim::events::Side;
 use pa_sim::field::FieldKind;
 use pa_sim::items::{self, Rarity};
+use pa_sim::legacy::{CASK_CAP, Growth};
 use pa_sim::math::{aim_dir, angle_delta, flat, forward, right, yaw_of};
 use pa_sim::nav::{FlowField, goal_near, line_walkable};
 use pa_sim::pickup::PickupKind;
@@ -140,7 +154,18 @@ impl Bot {
                 dir = self.dance(sim, e);
             }
         }
-        let quiet = fight.is_none_or(|(_, e)| e.pos.distance(me) > 26.0);
+        let quiet = s.boss.is_none() && fight.is_none_or(|(_, e)| e.pos.distance(me) > 26.0);
+        // A boss that nothing can harm for the moment, or that is out of sight, is kept in view all the same.
+        if fight.is_none()
+            && let Some(e) = s.boss.and_then(|b| s.enemies.get(b.enemy))
+        {
+            look = Some(self.aim_at(sim, e));
+            dir = if sim.place().segment_clear(s.player.eye(), e.center()) {
+                self.dance(sim, e)
+            } else {
+                self.towards(sim, e.pos).unwrap_or(Vec3::ZERO)
+            };
+        }
         if quiet && !busy {
             self.choose_goal(sim);
             if let Some(d) = self.way(sim) {
@@ -156,6 +181,13 @@ impl Bot {
                 self.press(&mut input, Buttons::ABILITY_SHIFT);
             }
             input.buttons.set(Buttons::SPRINT, false);
+        }
+        // No blow is worse than staying out in the cold.
+        if !danger.is_some_and(|d| d.1)
+            && let Some(d) = self.shelter(sim)
+        {
+            dir = d;
+            input.buttons.set(Buttons::SPRINT, true);
         }
         if self.jump(sim, dir) {
             self.press(&mut input, Buttons::JUMP);
@@ -236,7 +268,8 @@ impl Bot {
             CharacterId::Reaper => 1000.0,
             _ => 48.0,
         };
-        let mut at = e.center();
+        let weak = sim.weak_point().filter(|_| e.def().boss);
+        let mut at = weak.unwrap_or_else(|| e.center());
         let t = at.distance(eye) / speed;
         at += e.vel * t;
         let d = at - eye;
@@ -276,6 +309,28 @@ impl Bot {
             return to * f32::from(d > near) - around * 0.8;
         }
         dir
+    }
+
+    /// The way to the nearest refuge where the dark or the cold is deadly, unless it is well inside one.
+    fn shelter(&mut self, sim: &Sim) -> Option<Vec3> {
+        let s = &sim.state;
+        s.boss?;
+        let me = s.player.pos;
+        let (left, f) = s
+            .fields
+            .iter()
+            .map(|(_, f)| f)
+            .filter(|f| f.kind.is_refuge())
+            .map(|f| {
+                // One that is about to go out is no place to run to.
+                let fading = if f.ticks < 120 { 12.0 } else { 0.0 };
+                (flat(me - f.pos).length() - f.radius + 1.5 + fading, f)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))?;
+        if left <= 0.0 {
+            return None;
+        }
+        self.towards(sim, f.pos).or(Some(flat(f.pos - me)))
     }
 
     /// Direction out of danger, and whether it is pressing.
@@ -382,6 +437,16 @@ impl Bot {
                 };
             }
         }
+        // Between the lanes before anything rolls down them.
+        if let Some(lanes) = s.boss.and_then(|b| b.script.lane) {
+            for p in lanes.each() {
+                let off = flat(me - p);
+                let aside = off - lanes.along * off.dot(lanes.along);
+                if aside.length() < 1.7 {
+                    away += aside.normalize_or(right(yaw_of(lanes.along)));
+                }
+            }
+        }
         if away.length_squared() < 0.05 {
             return None;
         }
@@ -443,7 +508,8 @@ impl Bot {
         };
         let boss = s.boss.is_some();
         if on && !fleeing {
-            let last = self.rng.chance(0.08);
+            // An open weak point is what the strong skills are for.
+            let last = self.rng.chance(if sim.weak_point().is_some() { 0.3 } else { 0.08 });
             // Abilities one at a time, each where it does something.
             if last && free(3) && (crowd(16.0) >= 5 || boss) && edge < 14.0 {
                 self.press(input, Buttons::ABILITY_R);
@@ -561,6 +627,22 @@ impl Bot {
                 s.objective.complete() && s.boss.is_none() && !s.exit_open && healthy > 0.75
             }
             SiteKind::Exit => s.exit_open,
+            SiteKind::Heirloom => {
+                sim.legacy_open(n as usize)
+                    && match sim.plot(n as usize).map(|p| p.growth) {
+                        Some(Growth::Empty) => s.legacy.seeds > 0,
+                        _ => true,
+                    }
+            }
+            // Pays out whenever there is something to draw; lays in coins once a run, when the purse is full.
+            SiteKind::Cask => {
+                sim.cask_pays()
+                    || s.player.coins >= 120
+                        && s.legacy.cask.coins < CASK_CAP
+                        && s.legacy.cask.laid_run != s.legacy.begun
+            }
+            // A lantern within a short walk is worth the item.
+            SiteKind::Grave => site.position.distance(s.player.pos) < 70.0,
             _ => false,
         }
     }

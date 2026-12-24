@@ -176,6 +176,12 @@ pub enum SiteKind {
     BossGate,
     /// Leads to the next region once the boss is dead.
     Exit,
+    /// A planting plot of the orchard that remembers; what grows there depends on the profile.
+    Heirloom,
+    /// Cider cask where coins are kept for later runs.
+    Cask,
+    /// Lantern left where an earlier run ended.
+    Grave,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

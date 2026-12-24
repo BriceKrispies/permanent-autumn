@@ -11,9 +11,9 @@ def path(a, d, L, r, k=6, wob=.18, lift=0.0):
     return np.array(p)
 
 
-def mass(m, c, R, tint, card, r, count, size, squash=.8, core=True, sun=(-.5, .8, .3)):
+def mass(m, c, R, tint, card, r, count, size, squash=.8, core=True, sun=(-.5, .8, .3), tone=.5):
     """One rounded foliage mass: a dark core hidden by outward-facing cards with spherical normals."""
-    if core: m.ball(R * .40, c, "leafcore", np.array(tint) * .5, 2, R * .2, int(abs(c[0] * 100)) % 97, (1, squash, 1), ao=.45, solid=False)
+    if core: m.ball(R * .40, c, "leafcore", np.array(tint) * tone, 2, R * .2, int(abs(c[0] * 100)) % 97, (1, squash, 1), ao=.45, solid=False)
     for i in range(count):
         y = 1 - 2 * (i + .5) / count; a = i * 2.39996 + r.normal(0, .3); s = math.sqrt(max(0, 1 - y * y)); n = v(math.cos(a) * s, y, math.sin(a) * s); p = c + n * v(1, squash, 1) * R * r.uniform(.74, 1.0)
         f = unit(n * v(1, .45, 1) + r.normal(0, .28, 3)); right = unit(np.cross(v(0, 1, 0), f)); up = unit(np.cross(f, right)); q = r.normal(0, .35); right, up = right * math.cos(q) + up * math.sin(q), up * math.cos(q) - right * math.sin(q); w = size * r.uniform(.8, 1.2)

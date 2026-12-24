@@ -98,8 +98,6 @@ pub struct Projectile {
     pub stuck: Option<(EntityId, Vec3)>,
     /// Ticks until a triggered seed bursts.
     pub fuse: Option<u32>,
-    /// How many times this line of plants has reproduced.
-    pub generation: u8,
     /// Ticks for which a vortex still carries it.
     pub carried: u32,
     /// Left behind on impact by enemy projectiles.
@@ -141,7 +139,6 @@ impl Projectile {
             planted: false,
             stuck: None,
             fuse: None,
-            generation: 0,
             carried: 0,
             hazard: None,
             serial: 0,
@@ -265,8 +262,6 @@ impl Sim {
                 },
             );
         }
-        let kit = self.character().kit;
-        kit.plant_burst(self, p.pos, p.generation);
     }
 
     fn step_flying(&mut self, id: EntityId, p: &mut Projectile) -> bool {

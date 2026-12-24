@@ -16,6 +16,7 @@ use crate::enemy::{Enemy, EnemyKind, MAX_ENEMIES};
 use crate::field::{Field, MAX_FIELDS};
 use crate::ids::{AgeQueue, Pool};
 use crate::items::{self, ItemId};
+use crate::legacy::Legacy;
 use crate::pickup::{MAX_PICKUPS, Pickup};
 use crate::player::Player;
 use crate::projectile::{MAX_PROJECTILES, Projectile};
@@ -30,6 +31,8 @@ pub struct RunConfig {
     pub unlocked_items: Vec<ItemId>,
     /// The road goes round: after the last region the first follows, and threat keeps rising.
     pub endless: bool,
+    /// What the orchard remembered when the run began; the first levels are furnished from it.
+    pub legacy: Legacy,
 }
 
 impl RunConfig {
@@ -41,6 +44,7 @@ impl RunConfig {
             difficulty: Difficulty::default(),
             unlocked_items: items::all().map(|d| d.id).collect(),
             endless: false,
+            legacy: Legacy::default(),
         }
     }
 }
@@ -97,6 +101,8 @@ pub struct RunStats {
     /// Rules of items carried out.
     pub procs: u64,
     pub killed_by: Option<Source>,
+    /// Highest value a chain reached.
+    pub best_chain: u32,
 }
 
 impl RunStats {
@@ -159,12 +165,15 @@ pub struct SimState {
     pub price_scale: f32,
     /// Stage of the merchant this run is bound to, where only one will deal.
     pub merchant_stage: Option<u32>,
+    /// What the orchard keeps, as this run has changed it.
+    pub legacy: Legacy,
     pub(crate) nav_goal: Option<(u32, u32)>,
     pub(crate) next_serial: u64,
 }
 
 impl SimState {
     pub(crate) fn new(config: RunConfig, level: &pa_world::Level) -> SimState {
+        let legacy = config.legacy.clone();
         let player = Player::new(config.character.def(), level.player_start, level.player_yaw);
         SimState {
             rng: Streams::new(config.seed),
@@ -191,6 +200,7 @@ impl SimState {
             effects: VecDeque::new(),
             price_scale: 1.0,
             merchant_stage: None,
+            legacy,
             nav_goal: None,
             next_serial: 0,
         }

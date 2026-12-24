@@ -1,8 +1,8 @@
 //! The Huntsman: a bow that rewards the drawn shot, the aimed shot and the animal at heel.
 
 use super::{
-    Cast, CharacterDef, CharacterId, Kit, ResourceDef, Skill, SkillDef, Unlock, WeaponDef,
-    ground_at, transform,
+    Cast, CharacterDef, CharacterId, Kit, PassiveDef, ResourceDef, Skill, SkillDef, Unlock,
+    WeaponDef, ground_at, transform,
 };
 use crate::ally::{Ally, AllyKind};
 use crate::chain::{ProcChain, Source};
@@ -29,10 +29,11 @@ pub static DEF: CharacterDef = CharacterDef {
     id: CharacterId::Huntsman,
     name: "The Huntsman",
     description: "Draws a recurve bow with a long memory: charged arrows, aimed shots and a fox at heel.",
-    passive: (
-        "Keen Eye",
-        "Each precise hit to the upper body adds to a tally. Critical chance and damage rise with it, and Focus flows back.",
-    ),
+    passive: PassiveDef {
+        name: "Keen Eye",
+        sentence: "Each headshot makes your next arrows likelier to hit critically.",
+        numbers: "Up to five in a row, each +5% critical chance and +10% critical damage. A headshot returns 6 Focus.",
+    },
     health: 95.0,
     damage: 12.0,
     armour: 0.0,
@@ -54,10 +55,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     primary: SkillDef {
         name: "Variable-Charge Arrow",
-        description: "Hold to draw. A full draw looses an arrow for 340% damage, a tap for 40%. Headshots deal half as much again.",
+        sentence: "Hold to draw your bow; a longer draw hits harder.",
+        numbers: "Up to 340% damage. Headshots deal half as much again.",
         anticipation: 0.05,
         release: 0.05,
-        recovery: 0.12,
+        recovery: 0.098,
         cooldown: 0.0,
         charges: 1,
         cost: 0.0,
@@ -66,10 +68,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     secondary: SkillDef {
         name: "Precision Shot",
-        description: "A steady arrow for 360% damage, slow to recharge. Headshots deal half as much again.",
+        sentence: "Loose a full-power arrow at once, fast and dead straight.",
+        numbers: "360% damage. Headshots deal half as much again.",
         anticipation: 0.18,
         release: 0.05,
-        recovery: 0.2,
+        recovery: 0.164,
         cooldown: 1.5,
         charges: 1,
         cost: 0.0,
@@ -79,11 +82,12 @@ pub static DEF: CharacterDef = CharacterDef {
     abilities: [
         SkillDef {
             name: "Splintershot",
-            description: "An arrow that breaks into six splinters where it lands, each for half its damage.",
+            sentence: "Shoot an arrow that shatters into splinters where it lands.",
+            numbers: "240% damage, then six splinters for 120% each.",
             anticipation: 0.12,
             release: 0.05,
             recovery: 0.15,
-            cooldown: 6.0,
+            cooldown: 4.8,
             charges: 1,
             cost: 25.0,
             ammo: 0,
@@ -91,11 +95,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Hunting Companion",
-            description: "A fox joins the hunt for 20 seconds, running at the foes near it.",
+            sentence: "Call a fox to hunt at your side.",
+            numbers: "20 seconds, 100% damage a bite.",
             anticipation: 0.2,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 25.0,
+            cooldown: 20.0,
             charges: 1,
             cost: 30.0,
             ammo: 0,
@@ -103,11 +108,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Hunter's Bound",
-            description: "A leap along the movement keys, covering 3.6 metres and rising as it goes.",
+            sentence: "Leap through the air the way you are moving.",
+            numbers: "3.6 metres and upward.",
             anticipation: 0.0,
             release: 0.05,
             recovery: 0.05,
-            cooldown: 4.0,
+            cooldown: 3.2,
             charges: 1,
             cost: 0.0,
             ammo: 0,
@@ -115,11 +121,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Wild Hunt",
-            description: "For 8 seconds three spectral hounds hunt beside the bow, and every shot is surer: critical chance rises by a quarter.",
+            sentence: "Call three ghost hounds to hunt at your side.",
+            numbers: "8 seconds, 110% damage a bite.",
             anticipation: 0.3,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 40.0,
+            cooldown: 32.0,
             charges: 1,
             cost: 60.0,
             ammo: 0,
@@ -141,7 +148,9 @@ impl Kit for Huntsman {
                 sim.spawn_projectile(arrow);
             }
             Skill::Secondary => {
-                let arrow = shaft(sim, cast, 3.6);
+                let mut arrow = shaft(sim, cast, 3.6);
+                arrow.vel *= 1.7;
+                arrow.gravity = 0.0;
                 sim.spawn_projectile(arrow);
             }
             SPLINTERSHOT => splintershot(sim, cast),
@@ -187,12 +196,10 @@ impl Kit for Huntsman {
     }
 
     fn precise_hit(&self, sim: &mut Sim, _target: EntityId) {
-        let empowered = sim.state.player.empowered > 0;
         let p = &mut sim.state.player;
-        p.tally = (p.tally + if empowered { 2 } else { 1 }).min(KEEN_LIMIT);
+        p.tally = (p.tally + 1).min(KEEN_LIMIT);
         p.tally_clock = ticks(KEEN_LAPSE_SECONDS);
-        let focus = if empowered { 12.0 } else { 6.0 };
-        sim.gain_resource(focus, ProcChain::root(1.0));
+        sim.gain_resource(6.0, ProcChain::root(1.0));
     }
 }
 
@@ -239,15 +246,8 @@ fn companion(sim: &mut Sim, cast: &Cast) {
 
 fn wild_hunt(sim: &mut Sim, cast: &Cast) {
     transform(sim, WILD_HUNT, WILD_HUNT_SECONDS);
-    sim.state.player.add_buff(Buff {
-        source: cast.source,
-        stat: Stat::CritChance,
-        op: StatOp::Add,
-        amount: 0.25,
-        ticks: ticks(WILD_HUNT_SECONDS),
-    });
     let life = WILD_HUNT_SECONDS * sim.state.player.stats.get(Stat::AllyDuration);
-    let damage = sim.player_damage(0.9) * cast.power * sim.state.player.stats.get(Stat::AllyDamage);
+    let damage = sim.player_damage(1.1) * cast.power * sim.state.player.stats.get(Stat::AllyDamage);
     let (me, yaw) = (sim.state.player.pos, sim.state.player.yaw);
     for i in 0..3 {
         let turn = yaw + i as f32 * std::f32::consts::TAU / 3.0;

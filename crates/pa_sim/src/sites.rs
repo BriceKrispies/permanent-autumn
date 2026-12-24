@@ -58,6 +58,9 @@ pub enum ChoiceOrigin {
     Site,
     Challenge,
     Boss,
+    /// Fruit of an heirloom tree, and of an old one.
+    Tree,
+    OldTree,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -96,6 +99,8 @@ const SACRIFICE: [f32; 4] = [0.0, 75.0, 23.0, 2.0];
 const CHOICE: [f32; 4] = [55.0, 38.0, 7.0, 0.0];
 const CHALLENGE: [f32; 4] = [0.0, 70.0, 27.0, 3.0];
 const BOSS: [f32; 4] = [0.0, 0.0, 78.0, 22.0];
+const TREE: [f32; 4] = [34.0, 46.0, 18.0, 2.0];
+const OLD_TREE: [f32; 4] = [8.0, 42.0, 38.0, 12.0];
 /// Merchants always carry this spread.
 const STOCK: [Rarity; 5] = [
     Rarity::Common,
@@ -182,7 +187,10 @@ impl Sim {
             .unlocked_items
             .iter()
             .copied()
-            .filter(|i| items::get(*i).is_some_and(|d| d.rarity == rarity) && !taken.contains(i))
+            .filter(|i| {
+                items::get(*i).is_some_and(|d| d.rarity == rarity && !d.trophy)
+                    && !taken.contains(i)
+            })
             .collect();
         (!pool.is_empty()).then(|| *self.state.rng.loot.pick(&pool))
     }
@@ -207,6 +215,8 @@ impl Sim {
             ChoiceOrigin::Site => &CHOICE,
             ChoiceOrigin::Challenge => &CHALLENGE,
             ChoiceOrigin::Boss => &BOSS,
+            ChoiceOrigin::Tree => &TREE,
+            ChoiceOrigin::OldTree => &OLD_TREE,
         };
         let mut options = Vec::new();
         for _ in 0..3 {
@@ -352,10 +362,10 @@ impl Sim {
             .filter(|s| s.kind == SiteKind::Objective)
             .count();
         Some(if nth % 2 == 0 {
-            ObjectiveTask::Hold { seconds: 2.5 }
+            ObjectiveTask::Hold { seconds: 1.5 }
         } else {
             ObjectiveTask::Defend {
-                seconds: 25.0,
+                seconds: 16.0,
                 radius: 14.0,
             }
         })
@@ -377,7 +387,9 @@ impl Sim {
                     SiteKind::Breakable => false,
                     _ => st.uses > 0 && st.running.is_none(),
                 };
-                open && flat_distance(s.position, me) <= REACH && (s.position.y - me.y).abs() < 2.5
+                open && self.legacy_open(*i)
+                    && flat_distance(s.position, me) <= REACH
+                    && (s.position.y - me.y).abs() < 2.5
             })
             .min_by(|a, b| {
                 a.1.position
@@ -398,6 +410,7 @@ impl Sim {
             SiteKind::SacrificeShrine if self.state.player.health <= self.sacrifice() => {
                 Some(DenyReason::Resource)
             }
+            SiteKind::Heirloom | SiteKind::Cask => self.legacy_denied(i),
             _ => None,
         };
         Some(Interaction {
@@ -407,6 +420,27 @@ impl Sim {
             task: self.objective_task(i as u32),
             denied,
         })
+    }
+
+    /// The place of a kind that serves the player. Its screen may have opened in the middle of a run or a blow, and each
+    /// order moves the world a tick, so it serves a few steps further out than it opens, whatever else lies nearer.
+    fn counter(&self, kind: SiteKind) -> Option<u32> {
+        let me = self.state.player.pos;
+        let sites = self.place.level.sites.iter().enumerate();
+        sites
+            .filter(|(i, s)| {
+                let st = &self.state.sites[*i];
+                s.kind == kind
+                    && st.uses > 0
+                    && st.running.is_none()
+                    && s.position.distance(me) <= REACH * 2.5
+                    && (kind != SiteKind::Merchant || self.merchant_deals())
+            })
+            .min_by(|a, b| {
+                let d = |s: &pa_world::Site| s.position.distance(me);
+                d(a.1).total_cmp(&d(b.1))
+            })
+            .map(|(i, _)| i as u32)
     }
 
     fn sacrifice(&self) -> f32 {
@@ -469,6 +503,9 @@ impl Sim {
                     return;
                 }
                 self.state.sites[i].uses -= 1;
+                if at.kind == SiteKind::Secret {
+                    self.gain_seed();
+                }
                 let weights = match at.kind {
                     SiteKind::Chest => &CHEST,
                     SiteKind::LargeChest => &LARGE_CHEST,
@@ -520,6 +557,10 @@ impl Sim {
             }
             SiteKind::Exit => self.leave_region(),
             SiteKind::Breakable => return,
+            SiteKind::Heirloom | SiteKind::Cask | SiteKind::Grave => {
+                self.use_legacy(at);
+                return;
+            }
         }
         self.events.push(SimEvent::SiteUsed {
             site: at.site,
@@ -559,7 +600,7 @@ impl Sim {
                 self.state.sites[i].running = Some(age + 1);
                 let pos = self.place.level.sites[i].position;
                 let inside = flat_distance(pos, self.state.player.pos) <= radius;
-                if inside && age % ticks(6.0) == 0 {
+                if inside && age % ticks(3.6) == 0 {
                     self.send_wave(pos, None);
                 }
                 // Leaving the ground undefended loses it slowly.
@@ -644,11 +685,7 @@ impl Sim {
     }
 
     fn carry_out(&mut self, command: Command) {
-        let near = |sim: &Sim, kind| {
-            sim.interaction()
-                .filter(|i| i.kind == kind && i.denied.is_none())
-                .map(|i| i.site)
-        };
+        let near = |sim: &Sim, kind| sim.counter(kind);
         match command {
             Command::ChooseItem(n) => {
                 let Some(choice) = self.state.choices.first() else {

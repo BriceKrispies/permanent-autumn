@@ -25,14 +25,14 @@ pub static DEF: EnemyDef = EnemyDef {
     attacks: &[
         AttackDef {
             name: "Lance charge",
-            range: (3.0, 10.0),
+            range: (2.0, 7.5),
             anticipation: 0.9,
             commit: 0.3,
-            release: 0.5,
+            release: 0.55,
             recovery: 0.8,
             cooldown: 3.5,
             pattern: Pattern::Rush {
-                speed: 12.0,
+                speed: 14.0,
                 width: 0.9,
             },
             status: Some(StatusHit::new(StatusKind::Bleed, 3.0, 2.0)),

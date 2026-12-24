@@ -33,10 +33,10 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Spear thrust",
-            range: (2.5, 6.0),
+            range: (2.5, 5.0),
             anticipation: 0.8,
             commit: 0.3,
-            release: 0.35,
+            release: 0.42,
             recovery: 0.9,
             cooldown: 2.5,
             pattern: Pattern::Rush {

@@ -45,6 +45,8 @@ pub struct Dynamic {
     /// White-out on being hit, 0 to 1.
     pub flash: f32,
     pub first_person: bool,
+    /// A light rim along the silhouette, for outlines that read clearly.
+    pub rim: bool,
     pub shadow: bool,
     /// Skinning matrices, empty for rigid models.
     pub joints: Vec<Mat4>,
@@ -52,7 +54,7 @@ pub struct Dynamic {
 
 impl Dynamic {
     pub fn new(mesh: usize, transform: Mat4) -> Self {
-        Dynamic { mesh, transform, tint: Vec3::ONE, dissolve: 0.0, flash: 0.0, first_person: false, shadow: true, joints: vec![] }
+        Dynamic { mesh, transform, tint: Vec3::ONE, dissolve: 0.0, flash: 0.0, first_person: false, rim: false, shadow: true, joints: vec![] }
     }
 }
 
@@ -70,6 +72,8 @@ pub enum ParticleKind {
     Beam = 7,
     GroundZone = 8,
     OvalLeaf = 9,
+    /// A full moon with its halo, facing the camera.
+    Moon = 10,
 }
 
 #[repr(C)]

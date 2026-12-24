@@ -200,7 +200,7 @@ def colossal(seed, H, R0, lean, twist, spread, boughs, mass_r, density, tint=AMB
             keep.append(t_)
     for t_ in keep:
         R = mass_r * r.uniform(.8, 1.18); f = r.random() ** 2
-        nature.mass(m, t_ + v(0, R * .2, 0), R, np.array(tint) * (1 - f) + np.array(tint2) * f, card, r, int(density * R / mass_r), 1.3)
+        nature.mass(m, t_ + v(0, R * .2, 0), R, np.array(tint) * (1 - f) + np.array(tint2) * f, card, r, int(density * 1.15 * R / mass_r), 1.45, tone=1.0)
     return m.bake_ao(.9, 8 if lite else 14)
 
 
@@ -344,9 +344,10 @@ def floor_roots(seed=33):
     """Roots lying flush across a clearing floor, 9 m long and half sunk."""
     r = rng(seed); m = Mesh(); xs = np.linspace(-4.5, 4.5, 14)
     path = np.stack([xs, .02 + .05 * np.sin(xs * 1.9), .8 * np.sin(xs * .6 + seed) + .15 * np.sin(xs * 2.3)], 1)
-    m.tube(path, thick(.2 + .1 * np.cos(xs / 4.5 * 1.4), .08), 7, "bark", BARK, 0, .25, seed, caps=False)
+    end = np.clip((4.5 - np.abs(xs)) / 1.6, 0, 1); path[:, 1] -= .16 * (1 - end) ** 2  # both ends taper and go under
+    m.tube(path, (.2 + .1 * np.cos(xs / 4.5 * 1.4)) * (.12 + .88 * end ** .7), 7, "bark", BARK, 0, .25, seed, caps=True)
     for g in (3, 9):
-        m.tube([path[g], path[g] + v(.5, 0, .8 * (1 if g < 6 else -1)), path[g] + v(1.2, .0, 1.6 * (1 if g < 6 else -1))], [.12, .09, .07], 6, "bark", BARK, 0, .2, seed + g, caps=False)
+        m.tube([path[g], path[g] + v(.5, 0, .8 * (1 if g < 6 else -1)), path[g] + v(1.2, -.08, 1.6 * (1 if g < 6 else -1))], [.12, .09, .02], 6, "bark", BARK, 0, .2, seed + g, caps=True)
     return m
 
 

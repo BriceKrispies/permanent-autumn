@@ -3,18 +3,18 @@
 use glam::Vec3;
 
 use super::{
-    Cast, CharacterDef, CharacterId, Kit, ResourceDef, Skill, SkillDef, Unlock, WeaponDef, in_cone,
-    in_corridor, transform,
+    Cast, CharacterDef, CharacterId, Kit, PassiveDef, ResourceDef, Skill, SkillDef, Unlock,
+    WeaponDef, in_cone, in_corridor, transform,
 };
-use crate::chain::ProcChain;
+use crate::chain::{ProcChain, Source};
 use crate::combat::Strike;
 use crate::events::{Flavour, Side, SimEvent};
 use crate::field::{Field, FieldKind, Follow};
 use crate::math::{flat, forward, ticks};
-use crate::player::{Buff, DashSpec, DashStyle};
+use crate::player::{DashSpec, DashStyle};
 use crate::projectile::{Burst, Projectile, ProjectileKind};
 use crate::sim::Sim;
-use crate::stats::{Stat, StatOp};
+use crate::stats::Stat;
 
 const CRESCENT: Skill = Skill::Ability(0);
 const GATHER: Skill = Skill::Ability(1);
@@ -22,15 +22,15 @@ const FURROW: Skill = Skill::Ability(2);
 const FINAL_HARVEST: Skill = Skill::Ability(3);
 
 const FINAL_SECONDS: f32 = 8.0;
-/// Harvest from a kill, and from a kill during Final Harvest.
+/// Crescents thrown all round as Final Harvest begins.
+const FINAL_OPENING: u32 = 8;
 const HARVEST_KILL: f32 = 12.0;
-const HARVEST_FINAL: f32 = 25.0;
+const CRESCENT_DAMAGE: f32 = 2.0;
 /// Share of the damage dealt that comes back as health.
 const LIFESTEAL: f32 = 0.05;
 /// Below this share of its health a foe is executed: struck for more.
 const EXECUTE_AT: f32 = 0.35;
 const EXECUTE_BONUS: f32 = 2.0;
-const EXECUTE_BONUS_FINAL: f32 = 3.0;
 /// Half-angles of the cones, in radians.
 const SWEEP_ARC: f32 = 1.31;
 const THRUST_ARC: f32 = 1.05;
@@ -39,10 +39,11 @@ pub static DEF: CharacterDef = CharacterDef {
     id: CharacterId::Reaper,
     name: "The Reaper",
     description: "Walks into the crowd with a harvesting scythe, cutting, pulling and executing until nothing stands.",
-    passive: (
-        "Bountiful",
-        "Defeated enemies yield harvest, and more of it during Final Harvest. Harvest pays for the cuts.",
-    ),
+    passive: PassiveDef {
+        name: "Bountiful",
+        sentence: "Every enemy you defeat gives you Harvest.",
+        numbers: "12 Harvest each. It pays for the abilities.",
+    },
     health: 110.0,
     damage: 12.0,
     armour: 4.0,
@@ -64,10 +65,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     primary: SkillDef {
         name: "Sweeping Strikes",
-        description: "Swings the scythe in a wide arc for 260% damage, alternating sides with each swing. Heals a little of what it cuts.",
+        sentence: "Swing your scythe through everyone in front of you.",
+        numbers: "260% damage. Heals you for 5% of it.",
         anticipation: 0.10,
         release: 0.05,
-        recovery: 0.16,
+        recovery: 0.131,
         cooldown: 0.0,
         charges: 1,
         cost: 0.0,
@@ -76,10 +78,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     secondary: SkillDef {
         name: "Execution Strike",
-        description: "Hold to draw. The release thrusts for up to 800% damage in a cone. Foes below a third of their health take double.",
+        sentence: "Hold, then let go for one mighty thrust.",
+        numbers: "Up to 800% damage. Double on enemies below a third of their health.",
         anticipation: 0.08,
         release: 0.06,
-        recovery: 0.25,
+        recovery: 0.205,
         cooldown: 0.4,
         charges: 1,
         cost: 0.0,
@@ -89,11 +92,12 @@ pub static DEF: CharacterDef = CharacterDef {
     abilities: [
         SkillDef {
             name: "Reaping Arc",
-            description: "Throws a crescent of cutting energy that passes through up to eight foes for 200% damage.",
+            sentence: "Throw a crescent blade that cuts through everyone in its path.",
+            numbers: "200% damage to as many as nine.",
             anticipation: 0.1,
             release: 0.05,
             recovery: 0.15,
-            cooldown: 5.0,
+            cooldown: 4.0,
             charges: 1,
             cost: 15.0,
             ammo: 0,
@@ -101,11 +105,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Gather",
-            description: "Pulls every foe nearby into the reaper, then bursts for 150% damage around them.",
+            sentence: "Drag nearby enemies to you in a whirl that ends in a blast.",
+            numbers: "150% damage from the blast.",
             anticipation: 0.15,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 10.0,
+            cooldown: 8.0,
             charges: 1,
             cost: 15.0,
             ammo: 0,
@@ -113,11 +118,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Furrow",
-            description: "Dashes forward through the foes ahead, cutting a path for 200% damage.",
+            sentence: "Dash forward and cut everyone in your way.",
+            numbers: "200% damage over 6 metres.",
             anticipation: 0.0,
             release: 0.05,
             recovery: 0.05,
-            cooldown: 4.0,
+            cooldown: 3.2,
             charges: 1,
             cost: 0.0,
             ammo: 0,
@@ -125,11 +131,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Final Harvest",
-            description: "For 8 seconds reach grows by half, attacks come 60% faster and executions hit three times as hard. Kills give more harvest.",
+            sentence: "Make every swing of your scythe throw a crescent blade.",
+            numbers: "8 seconds, 200% damage a crescent. Opens with eight at once.",
             anticipation: 0.25,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 35.0,
+            cooldown: 28.0,
             charges: 1,
             cost: 50.0,
             ammo: 0,
@@ -148,30 +155,26 @@ impl Kit for Reaper {
         match cast.skill {
             Skill::Primary => sweep(sim, cast),
             Skill::Secondary => thrust(sim, cast),
-            CRESCENT => crescent(sim, cast),
+            CRESCENT => {
+                let dir = sim.state.player.aim();
+                crescent(sim, cast, dir, cast.chain);
+            }
             GATHER => gather(sim, cast),
             FURROW => furrow(sim, cast),
             FINAL_HARVEST => {
                 transform(sim, FINAL_HARVEST, FINAL_SECONDS);
-                sim.state.player.add_buff(Buff {
-                    source: cast.source,
-                    stat: Stat::AttackSpeed,
-                    op: StatOp::More,
-                    amount: 1.6,
-                    ticks: ticks(FINAL_SECONDS),
-                });
+                let yaw = sim.state.player.yaw;
+                for i in 0..FINAL_OPENING {
+                    let turn = i as f32 / FINAL_OPENING as f32 * std::f32::consts::TAU;
+                    crescent(sim, cast, forward(yaw + turn), cast.chain.with(0.5));
+                }
             }
             Skill::Ability(_) => {}
         }
     }
 
     fn enemy_killed(&self, sim: &mut Sim, _pos: Vec3) {
-        let gain = if sim.state.player.empowered > 0 {
-            HARVEST_FINAL
-        } else {
-            HARVEST_KILL
-        };
-        sim.gain_resource(gain, ProcChain::root(1.0));
+        sim.gain_resource(HARVEST_KILL, ProcChain::root(1.0));
     }
 }
 
@@ -181,12 +184,15 @@ fn frame(sim: &Sim) -> (Vec3, Vec3) {
     (p.pos + Vec3::Y, forward(p.yaw))
 }
 
-/// Final Harvest lengthens the reach of every cut.
-fn reach_of(sim: &Sim, base: f32) -> f32 {
+/// During Final Harvest every cut of the scythe throws a crescent along the aim.
+fn throw_after(sim: &mut Sim, cast: &Cast) {
     if sim.state.player.empowered > 0 {
-        base * 1.5
-    } else {
-        base
+        let thrown = Cast {
+            source: Source::Skill(FINAL_HARVEST),
+            ..*cast
+        };
+        let dir = sim.state.player.aim();
+        crescent(sim, &thrown, dir, cast.chain.with(0.5));
     }
 }
 
@@ -199,18 +205,13 @@ fn cut(
     base: f32,
     knock: f32,
 ) -> f32 {
-    let bonus = if sim.state.player.empowered > 0 {
-        EXECUTE_BONUS_FINAL
-    } else {
-        EXECUTE_BONUS
-    };
     let mut dealt = 0.0;
     for &id in hit {
         let Some(e) = sim.state.enemies.get(id) else {
             continue;
         };
         let execute = e.health < e.max_health * EXECUTE_AT;
-        let amount = base * if execute { bonus } else { 1.0 };
+        let amount = base * if execute { EXECUTE_BONUS } else { 1.0 };
         let push = flat(e.center() - origin).normalize_or_zero() * knock;
         sim.damage_enemy(
             id,
@@ -237,7 +238,7 @@ fn lifesteal(sim: &mut Sim, dealt: f32, cast: &Cast) {
 /// Alternating sweeps of the primary. The side flips each time so that the animation has a direction to follow.
 fn sweep(sim: &mut Sim, cast: &Cast) {
     let (origin, dir) = frame(sim);
-    let reach = reach_of(sim, 2.6);
+    let reach = 2.6;
     let side = {
         let p = &mut sim.state.player;
         p.swing = -p.swing;
@@ -254,12 +255,13 @@ fn sweep(sim: &mut Sim, cast: &Cast) {
     let base = sim.player_damage(2.6) * cast.power;
     let dealt = cut(sim, &hit, origin, cast, base, 1.5);
     lifesteal(sim, dealt, cast);
+    throw_after(sim, cast);
 }
 
 /// The charged thrust. Its side is 0: a thrust has no swing to alternate.
 fn thrust(sim: &mut Sim, cast: &Cast) {
     let (origin, dir) = frame(sim);
-    let reach = reach_of(sim, 3.0);
+    let reach = 3.0;
     sim.events.push(SimEvent::MeleeSwing {
         skill: cast.skill,
         side: 0,
@@ -271,12 +273,12 @@ fn thrust(sim: &mut Sim, cast: &Cast) {
     let base = sim.player_damage(8.0) * cast.power;
     let dealt = cut(sim, &hit, origin, cast, base, 2.5);
     lifesteal(sim, dealt, cast);
+    throw_after(sim, cast);
 }
 
-fn crescent(sim: &mut Sim, cast: &Cast) {
+fn crescent(sim: &mut Sim, cast: &Cast, dir: Vec3, chain: ProcChain) {
     let speed = 24.0 * sim.state.player.stats.get(Stat::ProjectileSpeed);
     let origin = sim.state.player.eye();
-    let dir = sim.state.player.aim();
     let mut shot = Projectile::new(
         ProjectileKind::Crescent,
         Side::Player,
@@ -284,12 +286,12 @@ fn crescent(sim: &mut Sim, cast: &Cast) {
         dir * speed,
         cast.source,
     );
-    shot.damage = sim.player_damage(2.0) * cast.power;
+    shot.damage = sim.player_damage(CRESCENT_DAMAGE) * cast.power;
     shot.can_crit = true;
     shot.knockback = 1.5;
     shot.pierce = 8;
     shot.ticks = ticks(1.1);
-    shot.chain = cast.chain;
+    shot.chain = chain;
     sim.spawn_projectile(shot);
 }
 

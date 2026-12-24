@@ -1,5 +1,14 @@
-//! `autoplay [runs] [character 1-4 or 0] [difficulty 0-4] [good|fair] [seed] [stage]`: plays whole runs without
-//! a window and says how they went.
+//! Plays whole runs without a window and says how they went.
+//!
+//! - `autoplay human [runs] [character 0-4] [difficulty 0-4] [seed] [--average] [--record DIR] [--trace]`: the
+//!   artificial player, which sees and moves as a person does. Character 0 takes them in turn.
+//! - `autoplay replay FILE...`: plays recorded inputs again, without any player, and checks hashes and victory.
+//! - `autoplay [oracle] [runs] [character] [difficulty] [good|fair] [seed] [stage]`: the player that reads the
+//!   simulation, for balance work.
+//!
+//! `PA_THREADS` sets how many games run at once (6).
+
+mod human;
 
 use pa_bot::{Bot, Hand, rarity_count};
 use pa_sim::{CharacterId, Difficulty, RunConfig, RunPhase, Sim};
@@ -93,7 +102,33 @@ fn play(seed: u64, hero: CharacterId, difficulty: Difficulty, hand: Hand, first:
 }
 
 fn main() {
-    let a: Vec<String> = std::env::args().skip(1).collect();
+    let mut a: Vec<String> = std::env::args().skip(1).collect();
+    let threads = rayon::ThreadPoolBuilder::new()
+        .num_threads(
+            std::env::var("PA_THREADS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(6),
+        )
+        .build()
+        .expect("threads can be started");
+    let good = match a.first().map(String::as_str) {
+        Some("human") => threads.install(|| human::play_all(&a[1..])),
+        Some("replay") => threads.install(|| human::replay_all(&a[1..])),
+        other => {
+            if other == Some("oracle") {
+                a.remove(0);
+            }
+            oracle(&a, &threads);
+            true
+        }
+    };
+    if !good {
+        std::process::exit(1);
+    }
+}
+
+fn oracle(a: &[String], threads: &rayon::ThreadPool) {
     let n = |i: usize, d: u64| a.get(i).and_then(|v| v.parse().ok()).unwrap_or(d);
     let (runs, hero, difficulty, seed) = (n(0, 4), n(1, 0), n(2, 1) as usize, n(4, 1));
     let hand = if a.get(3).is_some_and(|h| h == "fair") {
@@ -102,10 +137,6 @@ fn main() {
         Hand::GOOD
     };
     let level = Difficulty::ALL[difficulty.min(4)];
-    let threads = rayon::ThreadPoolBuilder::new()
-        .num_threads(std::env::var("PA_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(6))
-        .build()
-        .expect("threads can be started");
     let reports: Vec<Report> = threads.install(|| {
         (0..runs)
             .into_par_iter()

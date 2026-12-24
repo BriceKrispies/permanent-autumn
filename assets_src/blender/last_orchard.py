@@ -87,12 +87,17 @@ def root(L, rise, thick=1.4, crown=0.45):
 
 
 def lamp(m, at, h=1.2):
-    """A lantern post: a stone post with a lit glass box on top."""
+    """A lantern post: a slim stone post carrying a small iron frame with four bars, a roof and an amber flame."""
     x, y, z = at
-    m.box((.3, h, .3), (x, y + h / 2, z), mat="masonry", tint=IVORY, bevel=.03)
-    m.box((.36, .08, .36), (x, y + h + .04, z), mat="rock", tint=IVORY, bevel=.02)
-    m.box((.26, .34, .26), (x, y + h + .25, z), mat="glow", tint=(1.4, .9, .38), bevel=0)
-    m.box((.4, .06, .4), (x, y + h + .45, z), mat="metal", tint=(.4, .36, .38), bevel=0)
+    iron = (.36, .32, .34)
+    m.box((.2, h, .2), (x, y + h / 2, z), mat="masonry", tint=IVORY, bevel=.03)
+    m.box((.3, .07, .3), (x, y + h + .035, z), mat="rock", tint=IVORY, bevel=.02)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box((.03, .3, .03), (x + sx * .085, y + h + .22, z + sz * .085), mat="metal", tint=iron, bevel=0)
+    m.box((.1, .16, .1), (x, y + h + .2, z), mat="glow", tint=(1.1, .62, .2), bevel=0)
+    m.box((.24, .035, .24), (x, y + h + .385, z), mat="metal", tint=iron, bevel=0)
+    m.box((.1, .1, .1), (x, y + h + .45, z), mat="metal", tint=iron, bevel=0)
 
 
 def stairs(L=12.0, rise=6.0):
@@ -109,7 +114,7 @@ def stairs(L=12.0, rise=6.0):
             for s in (-1, 1):
                 m.box((.6, top + .6 + .7, dz * 2.04), (s * 2.15, (top - .6 + .7) / 2 + .0, dz * (i + 1.0)), np.eye(3), "rock", shade(IVORY, r, .06), .05, .015, i + 40 * s)
     for s in (-1, 1):
-        for i in (1, n - 2):
+        for i in (1, n - 7):
             lamp(m, (s * 2.15, dy * (i + 1) + .5, dz * (i + .5)))
         P = np.array([(s * 2.45, dy * (k + 1) - .2, dz * (k + .5)) for k in range(0, n, 2)] + [(s * 2.45, rise - .2, L)])
         m.tube(P, .26, 6, "bark", BARK, 0, .2, seed=s + 3)
@@ -118,40 +123,68 @@ def stairs(L=12.0, rise=6.0):
 
 
 def cliff(frozen):
-    """Dressing for a terrace's vertical face, 5.5 m wide and 7 m tall, front on +z: rock ledges, hanging roots and ivy,
-    or snow caps and icicles when frozen."""
+    """A terrace's vertical face, 5.5 m wide and 7 m tall, front on +z: courses of dressed stone with ragged joints and
+    a broken top, moss and roots hanging over it; snow on the ledges, sheets and icicles over the stone when frozen."""
     r = rng(75 + frozen)
     m = Mesh()
-    for k, (y, x, sc) in enumerate(((1.4, -1.0, 1.5), (3.3, .9, 1.3), (5.2, -.4, 1.2))):
-        m.merge(nature.rock(80 + k + 3 * frozen, (1, 1, 1), ROCK), euler(0, r.uniform(-20, 20), 0), (x, y - .5, .2), np.array([sc * 1.4, sc * .55, sc]))
+    stone = np.array(IVORY) * (np.array([.8, .88, 1.0]) if frozen else 1.0)
+    for c in range(7):
+        y0 = c * 1.0 + .5
+        x = -2.9
+        while x < 2.9:
+            w = r.uniform(.8, 1.7)
+            w = min(w, 2.9 - x + .1)
+            top = 1.0 + (r.uniform(-.08, .1) if c < 6 else r.uniform(-.7, -.1))
+            if c == 6 and r.random() < .35:
+                x += w
+                continue
+            m.box((w - .05, top, .7), (x + w / 2, y0 - .5 + top / 2 - .5 + .5, -.1 + r.uniform(-.1, .12)), euler(0, r.normal(0, 1.5), 0), "masonry", shade(tuple(stone), r, .08), .035, .012, c * 11 + int(x * 3))
+            if not frozen and r.random() < .22:
+                m.ball(.5, (x + w / 2, y0 + .3, .3), "moss", (1.2, 1.1, .6), 1, .15, c, (1.0, .45, .5))
+            x += w
         if frozen:
-            m.ball(1.0, (x, y + .35, .4), "snow", (1.55, 1.6, 1.75), 1, .08, k, (sc * 1.2, .3, sc * .9))
-    for k in range(3):
-        x = r.uniform(-2.2, 2.2)
-        y0 = r.uniform(4.5, 6.5)
-        if frozen:
-            L = r.uniform(1.8, 3.8)
-            for j in range(3):
-                xx = x + (j - 1) * .3
-                m.tube(np.array([(xx, y0, .9), (xx, y0 - L * .5, .95), (xx, y0 - L * (.8 + .1 * j), .95)]), [.16, .1, .015], 5, "fruit", ICE, seed=k * 3 + j)
-        else:
-            m.tube(bez((x, y0, .7), (x + .4, y0 - 1.5, 1.0), (x - .3, y0 - 3.0, .9), (x + .2, 0, 1.0), 9), np.linspace(.3, .05, 9), 6, "bark", BARK, 0, .15, seed=k)
-    if not frozen:
-        m.merge(nature.ivy(95, 2.2, 3.4, nature.RED), np.eye(3), (-1.0, 3.2, 1.1))
-        m.merge(nature.ivy(96, 1.8, 2.8, nature.ORANGE), np.eye(3), (1.5, 2.4, 1.1))
+            m.ball(1.0, (r.uniform(-1.5, 1.5), y0 + .55, .15), "snow", (1.55, 1.6, 1.75), 1, .1, c, (r.uniform(1.4, 2.6), .22, .75))
+    if frozen:
+        for k in range(4):
+            x = r.uniform(-2.3, 2.3)
+            m.box((r.uniform(1.0, 1.8), r.uniform(1.6, 3.0), .08), (x, r.uniform(1.6, 5.0), .3), euler(0, 0, r.normal(0, 3)), "fruit", ICE, .02, .01, k)
+        for k in range(10):
+            x = r.uniform(-2.6, 2.6)
+            y0 = r.choice([1.5, 3.5, 5.5, 6.9])
+            L = r.uniform(.9, 2.8)
+            for j in range(2):
+                xx = x + (j - .5) * .3
+                m.tube(np.array([(xx, y0, .38), (xx, y0 - L * .5, .4), (xx, y0 - L * (.8 + .1 * j), .4)]), [.14, .09, .015], 5, "fruit", ICE, seed=k * 3 + j)
+        m.paint(facets)
+    else:
+        for k in range(5):
+            x = r.uniform(-2.4, 2.4)
+            y0 = r.uniform(5.2, 7.0)
+            m.tube(bez((x, y0, .35), (x + .4, y0 - 1.8, .6), (x - .3, y0 - 3.8, .55), (x + .2, y0 - r.uniform(4.5, 6.5), .6), 9), np.linspace(.3, .05, 9), 6, "bark", BARK, 0, .15, seed=k)
+        m.merge(nature.ivy(95, 2.2, 3.4, nature.RED), np.eye(3), (-1.0, 3.2, .45))
+        m.merge(nature.ivy(96, 1.8, 2.8, nature.ORANGE), np.eye(3), (1.5, 2.4, .45))
     return m.bake_ao(.8, 8, 1.0, False)
 
 
 def brazier():
-    """A stone tripod bowl with a tall neutral flame; the generator tints the flame warm or icy blue."""
+    """A large iron-legged stone bowl, rim at 1.8 m and 1.9 m across, with a crown of flame tongues up to 3.6 m. The generator
+    tints the flame warm or icy blue. Collider 0.8 by 1.8."""
+    r = rng(78)
     m = Mesh()
+    iron = (.4, .36, .38)
     for k in range(3):
         a = k * 2.094 + .4
-        m.beam(v(math.cos(a) * .7, 0, math.sin(a) * .7), v(math.cos(a) * .3, 1.2, math.sin(a) * .3), .12, mat="metal", tint=(.4, .36, .38))
-    m.lathe([(.22, 1.0), (.5, 1.18), (.62, 1.45), (.5, 1.46)], 14, "masonry", (1.3, 1.2, 1.05))
-    m.lathe([(.5, 1.46), (.0, 1.4)], 14, "rock", (.3, .28, .3))
-    m.lathe([(.46, 1.45), (.32, 1.9), (.12, 2.5), (0, 3.0)], 10, "glow", (1.3, 1.1, .9), solid=False)
-    m.ball(.3, (0, 1.75, 0), "glow", (1.4, 1.2, 1.0), 1, .1, 2, (1, 1.5, 1), solid=False)
+        m.beam(v(math.cos(a) * 1.1, 0, math.sin(a) * 1.1), v(math.cos(a) * .45, 1.55, math.sin(a) * .45), .15, mat="metal", tint=iron)
+    m.lathe([(.3, 1.2), (.7, 1.38), (.98, 1.72), (.86, 1.8)], 16, "masonry", (1.3, 1.2, 1.05))
+    m.lathe([(.86, 1.8), (.0, 1.7)], 16, "rock", (.3, .28, .3))
+    m.lathe([(.9, 1.78), (.86, 1.8)], 16, "metal", iron)
+    for k in range(7):
+        a = k / 7 * math.tau + r.uniform(-.2, .2)
+        d = .45 * (k % 2) + .15
+        H = r.uniform(1.4, 2.0) if k % 2 else r.uniform(1.0, 1.4)
+        P = np.array([(math.cos(a) * d, 1.7, math.sin(a) * d), (math.cos(a) * d * 1.1, 1.7 + H * .45, math.sin(a) * d * 1.1), (math.cos(a) * d * .55, 1.7 + H * .8, math.sin(a) * d * .55), (math.cos(a) * d * .2, 1.7 + H, math.sin(a) * d * .2)])
+        m.tube(P, [.3, .26, .15, .015], 6, "glow", (1.3, 1.1, .9), seed=k, solid=False)
+    m.ball(.45, (0, 2.05, 0), "glow", (1.5, 1.3, 1.0), 1, .1, 2, (1, 1.4, 1), solid=False)
     return m.bake_ao(.5, 8)
 
 
@@ -532,6 +565,26 @@ def frost_tree():
     return m.bake_ao(.8, 12)
 
 
+def facets(P, N):
+    """Colour multiplier for ice: bands of lighter and darker facets, bright where the surface faces up."""
+    f = .78 + .42 * np.abs(np.sin(P[:, 0:1] * 1.9 + P[:, 1:2] * 1.3 + P[:, 2:3] * 1.1 + 1.7 * np.sin(P[:, 1:2] * .7)))
+    f = f + .4 * np.clip(N[:, 1:2], 0, 1)
+    return f * np.array([.94, 1.0, 1.06])
+
+
+def cracks(m, r, at, rad, n, length=1.4, squash=(1, 1, 1)):
+    """Dark blue cracks and white frost edges wandering over an ellipsoid of ice."""
+    for i in range(n):
+        d = unit(r.normal(size=3) + v(0, .5, 0))
+        t = unit(np.cross(d, r.normal(size=3)))
+        pts = []
+        q = d
+        for k in range(5):
+            pts.append(at + unit(q) * rad * np.array(squash) * 1.01)
+            q = unit(q + t * length / 5 / rad + r.normal(0, .12, 3))
+        m.tube(np.array(pts), [.05, .04, .035, .025, .01], 4, "rock", (.15, .3, .55) if i % 3 else (1.8, 1.9, 2.0), seed=i)
+
+
 def crystals(m, r, n, spread, size, at=(0, 0, 0)):
     """Hexagonal ice crystals fanning out of one spot, each ending in a point."""
     for i in range(n):
@@ -541,7 +594,10 @@ def crystals(m, r, n, spread, size, at=(0, 0, 0)):
         d = unit(v(math.cos(a) * .35, 1, math.sin(a) * .35) + r.normal(0, .18, 3))
         L = size * r.uniform(.5, 1.0) * (1.4 - .5 * d0 / (spread + 1e-6))
         w = L * r.uniform(.11, .17)
-        m.tube(np.array([b, b + d * L * .78, b + d * L]), [w, w * .92, .02], 6, "fruit", np.array(ICE) * r.uniform(.9, 1.1), seed=i)
+        m.tube(np.array([b, b + d * L * .78, b + d * L]), [w, w * .92, .02], 6, "fruit", np.array(ICE) * r.uniform(.8, 1.2), seed=i)
+        sd = unit(np.cross(d, v(0, 0, 1)) + 1e-3)
+        m.tube(np.array([b + sd * w * .8, b + d * L * .5 + sd * w * .8, b + d * L * .82]), [.03, .03, .01], 4, "snow", (1.8, 1.9, 2.0), seed=i + 50)
+        m.tube(np.array([b - sd * w * .6 + d * L * .1, b + d * L * .4 - sd * w * .8]), [.025, .02], 4, "rock", (.15, .3, .55), seed=i + 80, caps=False)
 
 
 def ice_crystal():
@@ -550,6 +606,7 @@ def ice_crystal():
     m = Mesh()
     m.ball(1.0, (0, 0, 0), "snow", (1.55, 1.6, 1.75), 1, .1, 4, (1.7, .45, 1.5))
     crystals(m, r, 8, 1.1, 3.4, (0, .1, 0))
+    m.paint(facets)
     return m.bake_ao(.5, 10)
 
 
@@ -573,6 +630,7 @@ def ice_fall():
         m.tube(np.array([(x, 11.4, P[0, 6, 2] + .1), (x + .04, 11.4 - L * .5, P[0, 6, 2] + .12), (x, 11.4 - L, P[0, 6, 2] + .12)]), [.2, .14, .02], 5, "fruit", ICE, seed=i)
     m.ball(3.2, (0, .1, 1.7), "fruit", ICE, 2, .2, 5, (1.0, .22, .6))
     crystals(m, r, 7, 2.6, 3.0, (0, .1, 2.0))
+    m.paint(facets)
     return m.bake_ao(.8, 10, .7)
 
 
@@ -580,7 +638,8 @@ def leaf_ice():
     """Autumn leaves caught in a block of ice, with a few more frozen into the snow round it."""
     r = rng(181)
     m = Mesh()
-    m.ball(.8, (0, .55, 0), "fruit", ICE, 2, .12, 3, (1.15, .85, .9))
+    m.ball(.8, (0, .55, 0), "fruit", ICE, 1, .22, 3, (1.15, .85, .9), smooth=False)
+    cracks(m, r, v(0, .55, 0), .8, 7, 1.4, (1.15, .85, .9))
     for i in range(9):
         n = unit(r.normal(size=3) * v(1, .8, 1) + v(0, .7, 0))
         p = v(0, .55, 0) + n * v(.92, .68, .74)
@@ -594,6 +653,7 @@ def leaf_ice():
         q = r.uniform(0, math.tau)
         m.card((math.cos(a) * d, .04, math.sin(a) * d), (math.cos(q) * .4, 0, math.sin(q) * .4), (-math.sin(q) * .4, 0, math.cos(q) * .4), "leaf_maple", np.array([GOLD_LEAF, nature.SCARLET, AMBER_LEAF][i % 3]), .95, normal=v(0, 1, 0), base=False)
     crystals(m, r, 3, .5, 1.2, (-1.0, 0, .6))
+    m.paint(facets)
     return m.bake_ao(.5, 10)
 
 
@@ -602,6 +662,49 @@ def drift():
     m = Mesh()
     m.ball(1.0, (0, .05, 0), "snow", (1.55, 1.6, 1.75), 2, .12, 6, (2.8, .62, 1.8))
     m.ball(1.0, (1.9, .0, .6), "snow", (1.5, 1.56, 1.7), 1, .1, 7, (1.5, .42, 1.1))
+    return m
+
+
+def fallen_log():
+    """A fallen frost-killed trunk 8 m long lying in a drift, snow along its back, a broken root plate at one end and
+    snapped stubs of limbs."""
+    r = rng(191)
+    m = Mesh()
+    P = np.array([(-4.2 + 8.4 * k / 7, .38 + .08 * math.sin(k * 1.3), .25 * math.sin(k * .9)) for k in range(8)])
+    m.tube(P, np.linspace(.62, .34, 8), 8, "bark", FROST_BARK, .1, .12, seed=3)
+    m.tube(P + v(0, .3, 0), (np.linspace(.62, .34, 8) * .6) * np.sin(np.linspace(.1, math.pi - .1, 8)) ** .5 + .02, 7, "snow", (1.7, 1.75, 1.85), 0, .3, seed=4)
+    m.ball(1.2, (-4.3, .9, 0), "bark", FROST_BARK, 2, .25, 5, (.45, 1.0, 1.0))
+    for k in range(5):
+        a = r.uniform(0, math.tau)
+        b = P[1 + k % 5] + v(0, .4, 0)
+        d = unit(v(math.cos(a) * .6, 1, math.sin(a) * .6))
+        m.tube(np.array([b, b + d * .7, b + d * 1.2]), [.1, .07, .03], 4, "bark", FROST_BARK, seed=k)
+    m.ball(1.0, (-1.0, 0, .0), "snow", (1.55, 1.6, 1.75), 1, .12, 8, (4.2, .5, 1.4))
+    m.ball(1.0, (3.2, 0, .3), "snow", (1.5, 1.56, 1.7), 1, .12, 9, (2.6, .4, 1.1))
+    return m.bake_ao(.5, 8)
+
+
+def heart_fruit():
+    """The heart of the Last Tree: a golden fruit as big as a head, glowing, cradled chest-high in roots that rise from the
+    ground, with rays of light, a stem and two leaves. Stands in the exit gate; no collider."""
+    r = rng(193)
+    m = Mesh()
+    c = v(0, 1.35, 0)
+    for k in range(7):
+        a = k / 7 * math.tau + r.normal(0, .12)
+        d = v(math.cos(a), 0, math.sin(a))
+        P = bez(d * 1.5 + v(0, -.1, 0), d * 1.25 + v(0, .35, 0), d * .75 + v(0, .75, 0), d * .5 + v(0, 1.15 + .15 * (k % 2), 0), 8)
+        m.tube(P, np.linspace(.2, .06, 8), 6, "bark", BARK, 0, .15, seed=k)
+    m.ball(.7, v(0, 0, 0) + v(0, .1, 0), "moss", (1.1, 1.1, .6), 1, .15, 3, (1.8, .3, 1.8))
+    m.ball(.42, c, "glow", (1.6, 1.0, .32), 3, .02, 5, (1, .94, 1))
+    m.ball(.2, c + v(0, .22, 0), "glow", (1.9, 1.5, .8), 2, 0, 6, (1, .6, 1))
+    m.tube(np.array([c + v(0, .38, 0), c + v(.03, .6, 0), c + v(.1, .72, 0)]), [.035, .03, .02], 5, "bark", BARK)
+    for sx in (-1, 1):
+        m.card(c + v(sx * .06, .62, 0), v(sx * .5, .12, 0), v(0, .1, .3), "leaf_single", (.9, 1.5, .5), 1, normal=v(0, 1, 0), base=False)
+    for k in range(9):
+        a = k / 9 * math.tau
+        d = unit(v(math.cos(a), .35 * (k % 3 - 1), math.sin(a)))
+        m.tube(np.array([c + d * .5, c + d * 1.1, c + d * 1.7]), [.05, .035, .005], 4, "glow", (1.5, 1.0, .4), seed=k, solid=False)
     return m
 
 
@@ -708,6 +811,19 @@ def colossus():
     tp = np.array([colossus_trunk_c(h) for h in hs])
     rad = np.array([colossus_trunk_r(h) * (1 + .018 * math.sin(1.3 * h)) for h in hs])
     m.tube(tp, rad, 48, "bark", BARK, .008, .03, seed=1, flute=12)
+
+    def trunk_paint(P, N):
+        """Lighter bark on the flute crests, darker in the valleys, moss in patches low on the trunk."""
+        c = np.array([colossus_trunk_c(h) for h in np.clip(P[:, 1], -3, TREE_H)])
+        d = np.hypot(P[:, 0] - c[:, 0], P[:, 2] - c[:, 2])
+        e = np.array([colossus_trunk_r(h) for h in np.clip(P[:, 1], -3, TREE_H)])
+        near = np.clip(2.2 - np.abs(d / e - 1.0) * 6, 0, 1)
+        ridge = np.clip((d / e - 1.0) / .16, -1, 1) * near
+        k = 1.12 + .7 * ridge
+        moss = np.clip(np.sin(P[:, 1] * .9 + np.arctan2(P[:, 2], P[:, 0]) * 5) * .8 + .1, 0, 1) * np.clip(1 - P[:, 1] / 22, 0, 1) * near * (1 - np.clip(ridge, 0, 1) * .6)
+        out = np.stack([k * (1 - .35 * moss), k * (1 + .35 * moss), k * (1 - .5 * moss)], 1)
+        return out
+    m.paint(trunk_paint)
     for i, deg in enumerate((20, 66, 122, 168, 214, 326)):
         a = math.radians(deg + r.normal(0, 4))
         c, s = math.cos(a), math.sin(a)
@@ -717,6 +833,15 @@ def colossus():
         m.tube(P, np.linspace(3.4, 2.1, 16), 14, "bark", BARK, .02, .06, seed=10 + i, flute=4)
         Q = bez((c * reach, -.8, s * reach), (c * (reach + 2.5), -.9, s * (reach + 2.5)), (c * (reach + 4.5), -.8, s * (reach + 4.5)), (c * (reach + 7), -.9, s * (reach + 7)), 8)
         m.tube(Q, np.linspace(1.8, .12, 8), 10, "bark", BARK, 0, .12, seed=20 + i)
+        # the tail forks into long surface roots that flow out toward the arena rim
+        for f, da in enumerate((-.16, .15)):
+            c2, s2 = math.cos(a + da), math.sin(a + da)
+            R0 = reach + 3.0
+            Rf = R0 + r.uniform(25, 31)
+            F = bez((c * R0, -.1, s * R0), (c2 * (R0 + 5), 0.0, s2 * (R0 + 5)), (c2 * (Rf - 5), -.1, s2 * (Rf - 5)), (c2 * Rf, -.45, s2 * Rf), 10)
+            m.tube(F, np.linspace(1.15, .12, 10), 8, "bark", BARK, 0, .15, seed=30 + 2 * i + f)
+        P2 = np.array([P[3] + v(0, 2.4, 0), P[6] + v(0, 2.6, 0), P[9] + v(0, 1.8, 0)])
+        m.tube(P2, [.1, .1, .08], 4, "glow", (1.45, .85, .3), solid=False)
     # boughs
     limbs, ice_limbs, alive_tips = [], [], []
     for i, deg in enumerate((305, 345, 25, 65, 115, 155, 200, 245)):
@@ -766,11 +891,18 @@ def colossus():
         if not frozen or sides < 10:
             continue
         m.tube(P, rr * 1.1 + .06, 8, "fruit", ICE, 0, .3, seed=len(m.P))
+        win = np.sin(np.linspace(.04, math.pi - .04, len(P))) ** .5 * (.7 + .3 * np.sin(np.arange(len(P)) * 1.9 + len(m.P)))
+        m.tube(P + up * (rr[:, None] * .5), (rr * .7 + .08) * win + .01, 7, "snow", (1.7, 1.75, 1.85), 0, .3, seed=len(m.P) + 1)
+        for f in (.25, .5, .75):
+            j = int(f * (len(P) - 3))
+            sd = unit(np.cross(P[j + 2] - P[j], up))
+            m.tube(np.array([P[j] + sd * rr[j] * 1.12, P[j + 1] + sd * rr[j + 1] * 1.14 + up * .1, P[j + 2] + sd * rr[j + 2] * 1.1]), [.05, .045, .02], 4, "rock", (.15, .3, .55), seed=j)
         for f in np.linspace(.12, .95, 8):
             j = int(f * (len(P) - 1))
             b = P[j] + v(0, -rr[j] * .8, 0)
             L = r.uniform(1.2, 4.2) * (.5 + rr[j] / 3)
             m.tube(np.array([b, b + v(.05, -L * .5, 0), b + v(0, -L, .04)]), [.17, .11, .015], 5, "fruit", ICE, seed=j)
+    m.paint(lambda P, N: 1 + (facets(P, N) - 1) * np.clip(-P[:, :1] / 4, 0, 1))
     # the living crown
     top = colossus_trunk_c(TREE_H - 3) + v(0, 3, 0)
     if top[0] > -1.5:
@@ -784,6 +916,32 @@ def colossus():
         base = np.array(GOLD_LEAF) if c[1] > 62 else (np.array(AMBER_LEAF) if f < .45 else (np.array(nature.ORANGE) if f < .8 else np.array(nature.SCARLET)))
         tint = base * r.uniform(.92, 1.06)
         nature.mass(m, c, R, tint, "leaf_aspen" if r.random() < .6 else "leaf_maple", r, int(62 * R / 5.0), 3.1, squash=.8, core=False)
+    # bark plates standing proud of the flutes, and moss on the lower trunk
+    for k in range(320):
+        h = r.uniform(1.5, 46.0)
+        a = r.uniform(0, math.tau)
+        c = colossus_trunk_c(h)
+        rr0 = colossus_trunk_r(h)
+        u = v(math.cos(a), 0, math.sin(a))
+        w = r.uniform(.9, 1.7)
+        m.box((.45, r.uniform(1.2, 2.6), w), c + u * rr0 * 1.04, euler(0, -math.degrees(a), r.normal(0, 4)), "bark", np.array(BARK) * r.uniform(1.1, 1.6), .08, .05, k)
+    for k in range(70):
+        h = r.uniform(.5, 20.0)
+        a = r.uniform(0, math.tau)
+        u = v(math.cos(a), 0, math.sin(a))
+        m.ball(1.0, colossus_trunk_c(h) + u * colossus_trunk_r(h) * 1.0, "moss", (1.1, 1.2, .6), 1, .2, k, (.35, r.uniform(.5, 1.0), r.uniform(.7, 1.3)), rot=euler(0, -math.degrees(a), 0))
+    # wide glowing cracks: the heart's light shines out of splits in the bark, framed by raised lips
+    for q, deg in enumerate((10, 70, 130, 190, 250, 310)):
+        a0 = math.radians(deg + r.normal(0, 8))
+        for h in np.arange(3.0 + 2.0 * (q % 3), 34.0 + 3 * q, 3.1):
+            a = a0 + .05 * h + .1 * math.sin(h * .4 + q)
+            u = v(math.cos(a), 0, math.sin(a))
+            tg = v(-math.sin(a), 0, math.cos(a))
+            base = colossus_trunk_c(h) + u * colossus_trunk_r(h) * .99
+            wd = r.uniform(.28, .5) * (1.2 - h / 60)
+            m.ball(1.0, base, "glow", (1.5, .85, .28), 1, .05, q * 50 + int(h), (.25, 1.9, wd), rot=euler(0, -math.degrees(a), 0))
+            for sg in (-1, 1):
+                m.box((.5, 3.3, .45), base + tg * sg * (wd + .35) + u * .15, euler(0, -math.degrees(a), 0), "bark", np.array(BARK) * 1.5, .08, .06, q + int(h) + sg)
     # the heart: glowing seams in the trunk, three of them round it, and light running up the bark
     for deg in (270, 30, 150, 90):
         a = math.radians(deg)
@@ -794,9 +952,9 @@ def colossus():
         for sg in (-1, 1):
             lip = np.array([base + tg * sg * (2.3 * math.sqrt(max(0, 1 - q * q)) + .3) + u * 1.0 + v(0, 5.8 * q, 0) for q in np.linspace(-1, 1, 11)])
             m.tube(lip, np.linspace(.15, .6, 11) * np.sin(np.linspace(.15, math.pi - .15, 11)) ** .5 + .1, 6, "bark", BARK, 0, .1, seed=deg + sg)
-    for i in range(5):
-        a0 = math.radians(i * 72 + 30 + r.normal(0, 6))
-        hv = np.linspace(1.0, 46.0, 30)
+    for i in range(4):
+        a0 = math.radians(i * 90 + 30 + r.normal(0, 6))
+        hv = np.linspace(1.0 + 3 * (i % 3), 40.0 + 3.5 * i, 30)
         ang = a0 + hv * .02 + .12 * np.sin(hv * .5 + i)
         P = np.array([colossus_trunk_c(h) + v(math.cos(an), 0, math.sin(an)) * colossus_trunk_r(h) * 1.03 for h, an in zip(hv, ang)])
         m.tube(P, np.linspace(.2, .07, 30), 4, "glow", (1.45, .85, .3), solid=False, caps=False)
@@ -824,6 +982,8 @@ ASSETS = {
     "lo_leaf_ice": leaf_ice,
     "lo_drift": drift,
     "lo_lantern": lantern,
+    "lo_heart_fruit": heart_fruit,
+    "lo_fallen_log": fallen_log,
     "lo_basket": basket,
     "lo_apples": apples,
     "lo_rubble": rubble,

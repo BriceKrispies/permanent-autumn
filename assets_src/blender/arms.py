@@ -3,7 +3,7 @@ from pb import *
 from hands import *
 import nature
 
-SKIN = (1.62, 1.20, .92); NAVY = (.36, .42, .74); GOLDTHREAD = (1.55, 1.15, .55); LEATHER = (.80, .50, .38); BRASS = (1.5, 1.05, .42); APPLEWOOD = (.92, .60, .46)
+SKIN = (1.62, 1.20, .92); NAVY = (.36, .42, .74); GOLDTHREAD = (1.55, 1.15, .55); LEATHER = (.80, .50, .38); NAILS = (1.25, .10, .12); BRASS = (1.5, 1.05, .42); APPLEWOOD = (.92, .60, .46)
 
 
 def sleeve(m, at, bone, prof, mat, tint, sides=22, lump=.012, uvs=1.0):
@@ -63,7 +63,7 @@ def staff(m, bone, at, axis):
 
 
 def arms_witch():
-    m, rig = Mesh(), Rig(); rig.bone("root", (0, 0, 0)); L, Rr = v(-.3, 0, -.5), v(.3, 0, -.5); rig.bone("armL", L, "root"); rig.bone("handL", L, "armL"); rig.bone("armR", Rr, "root"); rig.bone("handR", Rr, "armR"); hl = Hand(m, rig, "L", L, "handL", (.86, .54, .42), SKIN, .27); hr = Hand(m, rig, "R", Rr, "handR", (.86, .54, .42), SKIN, .24); grip = v(-.004, -.036, -.092); rig.bone("staff", Rr + grip, "handR"); rig.bone("bell", Rr + grip, "staff")
+    m, rig = Mesh(), Rig(); rig.bone("root", (0, 0, 0)); L, Rr = v(-.3, 0, -.5), v(.3, 0, -.5); rig.bone("armL", L, "root"); rig.bone("handL", L, "armL"); rig.bone("armR", Rr, "root"); rig.bone("handR", Rr, "armR"); hl = Hand(m, rig, "L", L, "handL", (.86, .54, .42), SKIN, .27, nails=NAILS); hr = Hand(m, rig, "R", Rr, "handR", (.86, .54, .42), SKIN, .24, nails=NAILS); shaft = .0185; grip = hr.palm(0, -.090) - v(0, shaft + .001, 0); HOLD = hr.grasp(grip, (1, 0, 0), shaft); rig.bone("staff", Rr + grip, "handR"); rig.bone("bell", Rr + grip, "staff")
     AL, AR, HL = rig["armL"], rig["armR"], rig["handL"]
     # Left: glove cuff, frayed cream lining and a wide embroidered navy sleeve.
     sleeve(m, L, HL, [(-.012, .0345), (.004, .0355), (.02, .035), (.045, .036), (.05, .032)], "fineleather", (.72, .45, .35), lump=.0015, uvs=1)
@@ -89,7 +89,9 @@ def arms_witch():
     bell_at = staff(m, rig["staff"], Rr + grip, euler(0, 0, 90) * .80); rig.head[rig["bell"]] = bell_at + v(-.029, 0, 0); m.bake_ao(.10, 18, .85, ground=False)
 
     # Poses. Rotations are world-space targets for the arm and the hand; children are solved.
-    def pose(la, lr, lh, ra, rr, rh, lf=OPEN, rf=FIST, sp=13): return {"armL": (euler(*lr), np.array(la) - L), "handL": (euler(*lr).T @ lh,), "armR": (euler(*rr), np.array(ra) - Rr), "handR": (euler(*rr).T @ rh,), **{k: (q,) for k, q in hl.curl(lf, sp).items()}, **{k: (q,) for k, q in hr.curl(rf).items()}}
+    def pose(la, lr, lh, ra, rr, rh, lf=OPEN, rf=None, sp=13):
+        al, lh = straighten(euler(*lr), lh); ar, rh = straighten(euler(*rr), rh, 20, 0)
+        return {"armL": (al, np.array(la) - L), "handL": (al.T @ lh,), "armR": (ar, np.array(ra) - Rr), "handR": (ar.T @ rh,), **{k: (q,) for k, q in hl.curl(lf, sp).items()}, **{k: (q,) for k, q in hr.curl(rf or HOLD).items()}}
     upL = euler(0, 0, -6) @ euler(70, 0, 0) @ euler(0, 0, 16); gripR = euler(8, 14, 6) @ euler(0, 0, -90); base = dict(la=(-.255, -.140, -.62), lr=(24, -50, 0), lh=upL, ra=(.462, -.215, -.56), rr=(30, 34, 0), rh=gripR); P = lambda **k: pose(**{**base, **k})
     def seq(*steps): d = {}; [d.setdefault(b, []).append((t, *q)) for t, p in steps for b, q in p.items()]; return d
     off = lambda p, *d: tuple(np.array(base[p]) + d); idle = P(); breathe = P(la=off("la", .002, -.006, .002), ra=off("ra", -.002, -.005, 0), rh=euler(1.2, 0, .8) @ gripR); rig.clip("idle", 3.2, seq((0, idle), (.5, breathe), (1, idle)), True)

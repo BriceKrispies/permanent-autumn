@@ -8,7 +8,7 @@ Facade extents (W2 x D2, metres, front +Z, origin on the ground in the middle of
 """
 from pb import *
 import nature
-from buildings import OAK, DARKOAK, IVORY, BRASS, CRIMSON, WARMSTONE, PLASTER, SLATE, grid, roof, door, banner, quoin, chimney, house, wheel, plinth, timber, barrel
+from buildings import OAK, DARKOAK, IVORY, BRASS, CRIMSON, WARMSTONE, PLASTER, SLATE, grid, roof, door, banner, quoin, chimney, house, wheel, plinth, timber, barrel, wall
 
 STRIPES = [(1.5, .34, .28), (1.6, 1.4, 1.15)]
 GREEN = [(.42, 1.0, .62), (1.6, 1.4, 1.15)]
@@ -351,18 +351,29 @@ def clock_face(m, at, face, R=1.9):
     m.merge(t, euler(0, face, 0), at)
 
 
-BELL_OUT = [(.66, 0), (.62, .1), (.52, .42), (.42, .78), (.34, 1.12), (.3, 1.34), (.2, 1.5), (0, 1.56)]
-BELL_IN = [(0, 1.32), (.2, 1.3), (.3, 1.12), (.38, .78), (.47, .42), (.56, .06)]
+BELL_OUT = [(.70, 0), (.69, .05), (.60, .16), (.54, .42), (.44, .78), (.35, 1.12), (.31, 1.32), (.24, 1.48), (.12, 1.56), (0, 1.59)]
+BELL_IN = [(0, 1.40), (.2, 1.38), (.28, 1.2), (.36, .86), (.45, .45), (.55, .10)]
+BRONZE = (.80, .50, .26)
+PATINA = (.36, .64, .52)
 
 
 def bell(m, at=(0, 0, 0), s=1.0):
-    """Cast bell hanging with its rim at `at`. Both profiles run upward on the outside and downward on the inside."""
+    """Cast bronze bell hanging with its rim at `at`: flared body with a rolled lip and sound bands, a verdigris shoulder, a dark
+    hollow with a clapper, a crown with loops. Profiles run upward on the outside and downward on the inside. No glow."""
     x, y, z = at
-    m.lathe([(rr * s, hh * s) for rr, hh in BELL_OUT], 20, "brass", BRASS, at=at)
-    m.lathe([(rr * s, hh * s) for rr, hh in BELL_IN], 20, "brass", np.array(BRASS) * .55, at=at, solid=False)
-    m.lathe([(.56 * s, .06 * s), (.66 * s, 0)], 20, "brass", BRASS, at=at)
-    m.ball(.1 * s, (x, y + .16 * s, z), "metal", METAL, 1)
-    m.box((.3 * s, .12 * s, .12 * s), (x, y + 1.62 * s, z), mat="metal", tint=METAL, bevel=0)
+    hs = [h for _, h in BELL_OUT]; rs = [r for r, _ in BELL_OUT]
+    m.lathe([(rr * s, hh * s) for rr, hh in BELL_OUT], 20, "brass", BRONZE, at=at)
+    m.lathe([((rr + .014) * s, hh * s) for rr, hh in BELL_OUT if hh >= .95] + [(0, 1.605 * s)], 20, "brass", PATINA, at=at)
+    m.lathe([(rr * s, hh * s) for rr, hh in BELL_IN], 20, "brass", np.array(BRONZE) * .4, at=at, solid=False)
+    m.lathe([(.62 * s, 0), (.74 * s, .02 * s), (.77 * s, .07 * s), (.73 * s, .12 * s), (.64 * s, .14 * s)], 20, "brass", np.array(BRONZE) * 1.1, at=at)
+    for yy in (.3, .62, 1.0):
+        rr = float(np.interp(yy, hs, rs))
+        m.lathe([((rr + .005) * s, (yy - .035) * s), ((rr + .035) * s, yy * s), ((rr + .005) * s, (yy + .035) * s)], 20, "brass", np.array(BRONZE) * 1.15, at=at)
+    m.beam((x, y + 1.25 * s, z), (x, y + .26 * s, z), .05 * s, .05 * s, mat="metal", tint=METAL, bevel=0)
+    m.ball(.1 * s, (x, y + .2 * s, z), "metal", METAL, 1)
+    for a in (0, 90):
+        m.beam((x - .16 * s * (a == 0), y + 1.6 * s, z - .16 * s * (a == 90)), (x + .16 * s * (a == 0), y + 1.6 * s, z + .16 * s * (a == 90)), .07 * s, .07 * s, mat="metal", tint=METAL, bevel=0)
+    m.box((.3 * s, .12 * s, .12 * s), (x, y + 1.7 * s, z), mat="metal", tint=METAL, bevel=0)
 
 
 def tower():
@@ -640,17 +651,20 @@ def gallery():
 
 
 def stair():
-    """Outside stair of twelve steps rising 3.6 m over 6 m (31 degrees), railed on both sides; the bottom is at z = 0."""
+    """Outside stair of twelve steps rising 3.6 m over 6 m (31 degrees): each step a riser of coursed stone under two separate
+    tread stones with a nosing, stone cheek walls with ball finials on both sides; the bottom is at z = 0. World-metre UVs."""
     r = rng(62); m = Mesh()
     for k in range(12):
-        z0 = k * .5
-        h = .6 * (z0 + .5)
-        m.box((2.6, h, .5), (0, h / 2, z0 + .25), mat="rock", tint=np.array(WARMSTONE) * r.uniform(.9, 1.05), bevel=.02)
+        z0 = k * .5; h = .3 * (k + 1)
+        for x0, x1 in ((-1.3, -.2), (-.2, 1.3)):
+            m.box((x1 - x0 - .03, h - .1, .46), ((x0 + x1) / 2, (h - .1) / 2, z0 + .25), mat="rock", tint=np.array(WARMSTONE) * r.uniform(.82, 1.0), bevel=.025, wob=.01, seed=k * 3 + int(x0 * 7))
+            m.box((x1 - x0 - .03, .1, .6), ((x0 + x1) / 2, h - .05, z0 + .29), mat="rock", tint=np.array(WARMSTONE) * r.uniform(.95, 1.12), bevel=.02, wob=.008, seed=k * 5 + int(x1 * 3))
     for s in (-1, 1):
-        for k in range(7):
-            m.beam((s * 1.22, .6 * k, k * 1.0), (s * 1.22, .6 * k + 1.0, k * 1.0), .1, .1, mat="wood", tint=DARKOAK)
         for k in range(6):
-            m.beam((s * 1.22, .6 * k + 1.0, k * 1.0), (s * 1.22, .6 * (k + 1) + 1.0, (k + 1) * 1.0), .08, .08, mat="wood", tint=DARKOAK)
+            m.beam((s * 1.5, .3 + k * 1.0 * .6, k * 1.0), (s * 1.5, .3 + (k + 1) * 1.0 * .6 + .02, (k + 1) * 1.0 + .02), .34, .34, mat="rock", tint=np.array(WARMSTONE) * r.uniform(.8, .98))
+        m.ball(.22, (s * 1.5, .6, -.12), "rock", WARMSTONE, 1)
+        m.box((.46, .3, .46), (s * 1.5, .15, .05), mat="rock", tint=np.array(WARMSTONE) * .85, bevel=.03)
+    tri_uv(m, 0, 62)
     return m.bake_ao(1.0, 12)
 
 
@@ -840,11 +854,118 @@ def planter():
     return m.bake_ao(.4, 10)
 
 
+def town_wall():
+    """Town wall section 4 m long, 3.6 m of coursed stone 1.1 m thick with a coping, three merlons and a buttress on the outside (+Z)."""
+    m = wall(90, 4.0, 3.6, 1.1, (1.36, 1.26, 1.1)); r = rng(91)
+    for k in range(3):
+        m.box((.9, .8, 1.0), (-1.35 + k * 1.35, 4.15, 0), mat="rock", tint=np.array((1.36, 1.26, 1.1)) * r.uniform(.9, 1.05), bevel=.04, wob=.01, seed=k)
+    m.box((.7, 2.6, .7), (-1.9, 1.0, .85), mat="rock", tint=(1.2, 1.12, .98), bevel=.04)
+    m.box((.7, 2.6, .7), (1.9, 1.0, .85), mat="rock", tint=(1.2, 1.12, .98), bevel=.04)
+    tri_uv(m, 0, 90)
+    return m
+
+
+def festival_gate():
+    """Festival gate, 8 m between its posts and 6 m tall: two banded posts on stepped stone feet with brass finials, a curved lintel,
+    a lettered crimson board, hanging banners and four lanterns. Front +Z."""
+    m = Mesh()
+    for s in (-1, 1):
+        x = s * 4.0
+        for k in range(3): m.box((1.2 - .14 * k, .35, 1.2 - .14 * k), (x, .175 + k * .35, 0), mat="rock", tint=WARMSTONE, bevel=.03)
+        m.tube([(x, 1.0, 0), (x, 5.3, 0)], [.34, .26], 8, "wood", DARKOAK)
+        for k in range(6): m.tube([(x, 1.3 + k * .7, 0), (x, 1.65 + k * .7, 0)], [.375 - .015 * k] * 2, 8, "wood", CRIMSON if k % 2 else (1.6, 1.45, 1.2))
+        m.ball(.3, (x, 5.55, 0), "brass", BRASS, 1)
+    pts = [(x, 5.0 + .95 * (1 - (x / 4.0) ** 2), 0) for x in np.linspace(-4.0, 4.0, 9)]
+    for a, b2 in zip(pts[:-1], pts[1:]): m.beam(a, b2, .34, .3, tint=DARKOAK)
+    m.box((5.0, .85, .14), (0, 5.45, .0), mat="wood", tint=CRIMSON, bevel=.02)
+    for x in np.linspace(-2.0, 2.0, 7): m.box((.3, .4, .05), (x, 5.45, .1), mat="brass", tint=BRASS, bevel=0)
+    for x, t in ((-2.4, CRIMSON), (-.8, (.34, .5, .95)), (.8, CRIMSON), (2.4, (.34, .5, .95))): banner(m, (x, 4.85, .1), 0, 1.0, 2.2, t)
+    for x in (-3.4, -1.6, 1.6, 3.4): lantern(m, (x, 4.5, 0), 1.3, cord=.5)
+    return m.bake_ao(.8, 12)
+
+
+def podium():
+    """King's dais, 6 x 4.4 m and 0.9 m high in three stone tiers with steps on the front (+Z), a carved throne, four posts with a striped
+    canopy and lanterns, and a crimson banner behind."""
+    m = Mesh(); r = rng(95)
+    for k, (w, d) in enumerate(((6.0, 4.4), (5.4, 3.6), (4.8, 2.8))):
+        m.box((w, .3, d), (0, .15 + k * .3, -2.2 + d / 2 if k else 0), mat="rock", tint=np.array(WARMSTONE) * (1 - .04 * k), bevel=.03, wob=.01, seed=k)
+    m.box((.9, .5, .8), (0, 1.15, -1.5), mat="wood", tint=DARKOAK, bevel=.04); m.box((.9, 1.7, .16), (0, 1.9, -1.86), mat="wood", tint=DARKOAK, bevel=.04)
+    for e in (-1, 1): m.ball(.1, (e * .4, 2.8, -1.86), "brass", BRASS, 1)
+    m.box((.5, .1, .5), (0, 1.45, -1.5), mat="cloth", tint=CRIMSON, bevel=.02)
+    for x in (-2.5, 2.5):
+        for z in (-1.9, .4): m.tube([(x, .9, z), (x, 4.0 if z < 0 else 3.8, z)], [.11, .09], 7, "wood", DARKOAK)
+    awning(m, 2.7, -1.9, y_top=4.1, y_low=3.7, depth=2.5, n=8)
+    banner(m, (0, 3.8, -2.05), 0, 2.4, 2.7, CRIMSON)
+    for x in (-2.5, 2.5): lantern(m, (x, 3.5, .45), 1.2, cord=.0)
+    tri_uv(m, 0, 95)
+    return m.bake_ao(.8, 12)
+
+
+def pavement():
+    """Dance floor, 14 m across: worn courses of separate stones laid in rings of muted ochre, brick, moss, slate and cream round a
+    gold medallion, each course of stones 0.5 m deep with irregular lengths like the street cobbles (no collider). Cobbles outside."""
+    m = Mesh(); r = rng(97)
+    cols = [(1.34, 1.04, .62), (1.12, .62, .50), (.82, .95, .64), (.70, .74, .84), (1.38, 1.26, 1.04)]
+    rad, ri = 1.9, 0
+    while rad < 6.9:
+        col = cols[(ri // 2) % 5]; x = 0.0; circ = 2 * math.pi * rad
+        while x < circ - .3:
+            k = min(r.uniform(.42, .72), circ - x); a = 2 * math.pi * (x + k / 2) / circ
+            m.box((k * .94, .06 + r.uniform(0, .02), .47), (math.sin(a) * rad, .03, math.cos(a) * rad), euler(r.normal(0, .8), math.degrees(a) + r.normal(0, 2.5), r.normal(0, .8)), mat="rock", tint=np.array(col) * r.uniform(.72, 1.05) * (1 + r.normal(0, .03, 3)), bevel=.025, wob=.01, seed=int(x * 17) + ri * 5)
+            x += k + .02
+        rad += .5; ri += 1
+    for i in range(18):
+        a = 2 * math.pi * i / 18
+        m.box((.62, .06, .5), (math.sin(a) * .9, .03, math.cos(a) * .9), euler(0, math.degrees(a), 0), mat="rock", tint=np.array((1.5, 1.15, .6)) * r.uniform(.85, 1.0), bevel=.025)
+    return m
+
+
+def punt():
+    """Flat-bottomed canal punt, 4.2 m long along X with its bottom at y = 0: planked sides, thwarts, barrels and pumpkins aboard,
+    a bow post with a lantern."""
+    m = Mesh(); r = rng(99)
+    m.box((3.5, .07, .7), (0, .035, 0), mat="wood", tint=OAK, bevel=.02)
+    for s in (-1, 1):
+        for k in range(3):
+            y = .12 + k * .15; hw = .38 + .08 * k
+            m.beam((-1.8, y, s * hw), (1.3, y, s * hw), .16, .05, mat="wood", tint=np.array(OAK) * (.85 + .08 * k))
+            m.beam((1.3, y, s * hw), (2.1, y + .16, 0), .16, .05, mat="wood", tint=np.array(OAK) * (.85 + .08 * k))
+    for x in (-.8, .3): m.box((.12, .05, 1.0), (x, .36, 0), mat="wood", tint=DARKOAK, bevel=.01)
+    m.beam((2.0, .2, 0), (2.0, 1.25, 0), .08, .08, tint=DARKOAK)
+    lantern(m, (2.0, 1.1, 0), 1.0, cord=.0)
+    m.merge(barrel(), euler(0, 20, 0), (-1.2, .07, 0))
+    for i, (x, z) in enumerate(((.5, .1), (.9, -.12), (.2, -.15))): m.merge(nature.pumpkin(i + 2, .2), np.eye(3), (x, .07, z))
+    return m.bake_ao(.4, 8)
+
+
+def mooring_post():
+    """Stone-capped timber mooring post with a coil of rope and a brass ring, 1.1 m tall."""
+    m = Mesh()
+    m.tube([(0, 0, 0), (0, 1.0, 0)], [.17, .13], 8, "wood", DARKOAK)
+    m.ball(.15, (0, 1.04, 0), "wood", np.array(DARKOAK) * 1.1, 1)
+    m.tube([(.19 * math.cos(t), .55 + .015 * k, .19 * math.sin(t)) for k, t in enumerate(np.linspace(0, 6.28, 13))], .03, 5, "straw", (1.3, 1, .6), solid=False, caps=False)
+    m.tube([(.15 * math.cos(t), .85, .15 * math.sin(t)) for t in np.linspace(0, 6.28, 11)], .02, 5, "brass", BRASS, solid=False, caps=False)
+    return m
+
+
+def finer(m, k=2.0):
+    """Halve the scale of the masonry and rock texture: UVs double on every part with those materials."""
+    i = 0
+    for c in range(len(m.P)):
+        n = len(m.F[c])
+        if n and m.M[i] in ("masonry", "rock"): m.U[c] = m.U[c] * k
+        i += n
+    return m
+
+
+COARSE = ("bw_quay", "bw_bridge", "bw_stair", "bw_gwall", "bw_podium", "bw_pavement", "bw_fountain")
 ASSETS = {
     "bw_house_a": shophouse, "bw_house_b": lean_house, "bw_house_c": tall_house, "bw_house_d": turret_house, "bw_house_e": arcade_house, "bw_house_f": guild_house,
     "bw_tower": tower, "bw_bakery": bakery, "bw_tavern": tavern, "bw_workshop": workshop,
     "bw_table": table, "bw_fountain": fountain, "bw_bunting": bunting, "bw_festoon": festoon, "bw_lamp": lamp, "bw_quay": quay, "bw_bridge": bridge,
     "bw_gallery": gallery, "bw_stair": stair, "bw_stand": stand, "bw_tent": tent, "bw_pole": pole, "bw_banner": banner_pole, "bw_bell_frame": bell_frame,
     "bw_watermill": watermill, "bw_waterwheel": waterwheel, "bw_stall_a": lambda: stall(81, STRIPES, "apples"), "bw_stall_b": lambda: stall(82, GREEN, "pumpkins"),
-    "bw_stall_c": lambda: stall(83, BLUE, "flowers"), "bw_barrels": barrels, "bw_pumpkins": pumpkins, "bw_washline": washline, "bw_planter": planter,
+    "bw_stall_c": lambda: stall(83, BLUE, "flowers"), "bw_gwall": town_wall, "bw_gate": festival_gate, "bw_podium": podium, "bw_pavement": pavement, "bw_punt": punt, "bw_post": mooring_post, "bw_barrels": barrels, "bw_pumpkins": pumpkins, "bw_washline": washline, "bw_planter": planter,
 }
+ASSETS = {k: (f if k in COARSE else (lambda f=f: finer(f()))) for k, f in ASSETS.items()}

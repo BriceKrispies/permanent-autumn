@@ -37,7 +37,7 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Bale toss",
-            range: (6.0, 20.0),
+            range: (5.0, 20.0),
             anticipation: 0.9,
             commit: 0.25,
             release: 0.15,
@@ -56,7 +56,7 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Brace",
-            range: (4.0, 25.0),
+            range: (2.5, 25.0),
             anticipation: 0.4,
             release: 1.8,
             recovery: 0.3,

@@ -1,6 +1,7 @@
 //! A run as the player sees it: the simulation plus everything visual that follows from it.
 
 use crate::actors::{Actors, action_time, snake};
+use crate::boss_show::{self, Mood, Stage};
 use crate::fx::{Burst, Fx};
 use crate::minimap::{self, Chart};
 use crate::{regions, scenery::Movers};
@@ -10,14 +11,18 @@ use pa_render::{Camera, Dynamic, Environment, Particle, ParticleKind as K, Point
 use pa_sim::events::{ActorRef, Flavour, Side};
 use pa_sim::field::FieldKind;
 use pa_sim::items::{self, Rarity};
+use pa_sim::legacy::Growth;
 use pa_sim::math::{aim_dir, angle_delta, flat, right};
 use pa_sim::pickup::PickupKind;
-use pa_sim::projectile::ProjectileKind;
 use pa_sim::status::StatusKind;
 use pa_sim::{ActionKind, DT, Input, RunConfig, Sim, SimEvent, Skill};
 use pa_world::{Level, SiteKind, Surface};
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
+
+mod looks;
+mod tables;
+use tables::{field_look, projectile_look};
 
 /// Comfort settings that shape the camera.
 #[derive(Clone, Copy, Debug)]
@@ -26,6 +31,10 @@ pub struct Feel {
     pub bob: f32,
     pub shake: f32,
     pub reduced_motion: bool,
+    /// Bright flashes allowed.
+    pub flashes: bool,
+    /// Clear outlines on enemies and strong edges on warnings.
+    pub high_contrast: bool,
 }
 
 impl Default for Feel {
@@ -35,6 +44,8 @@ impl Default for Feel {
             bob: 1.0,
             shake: 1.0,
             reduced_motion: false,
+            flashes: true,
+            high_contrast: false,
         }
     }
 }
@@ -88,44 +99,6 @@ fn dust(s: Surface) -> [f32; 4] {
     }
 }
 
-/// How a projectile is drawn.
-struct Look {
-    model: &'static str,
-    scale: f32,
-    trail: [f32; 4],
-    glow: f32,
-    spin: f32,
-}
-
-fn projectile_look(k: ProjectileKind) -> Look {
-    let l = |model, scale, trail, glow, spin| Look {
-        model,
-        scale,
-        trail,
-        glow,
-        spin,
-    };
-    match k {
-        ProjectileKind::Seed => l("proj_seed", 1.25, crate::fx::LEAF, 1.0, 0.0),
-        ProjectileKind::Thorn => l("proj_thorn", 1.0, [0.60, 0.85, 0.36, 1.0], 0.5, 0.0),
-        ProjectileKind::PoisonFragment => {
-            l("proj_fragment", 1.0, [0.62, 0.84, 0.22, 1.0], 0.6, 9.0)
-        }
-        ProjectileKind::RottenApple => {
-            l("proj_rotten_apple", 1.0, [0.62, 0.70, 0.22, 0.8], 0.25, 7.0)
-        }
-        ProjectileKind::StrawBlade => {
-            l("proj_straw_blade", 1.0, [0.98, 0.80, 0.36, 0.9], 0.3, 16.0)
-        }
-        ProjectileKind::HayBale => l("proj_hay_bale", 1.0, [0.90, 0.72, 0.34, 0.5], 0.0, 5.0),
-        ProjectileKind::PumpkinBomb => {
-            l("proj_pumpkin_bomb", 1.0, [1.0, 0.56, 0.18, 1.0], 0.7, 6.0)
-        }
-        #[allow(unreachable_patterns)]
-        _ => l("proj_seed", 1.0, [1.0, 0.86, 0.6, 1.0], 0.4, 6.0),
-    }
-}
-
 pub struct Frame {
     pub camera: Camera,
     pub dynamics: Vec<Dynamic>,
@@ -147,10 +120,22 @@ pub struct Cues {
     /// Items gained lately with their age.
     pub gained: Vec<(items::ItemId, f32)>,
     pub note: Option<(String, f32)>,
+    /// Seconds left as fog, of how many.
+    pub fog: (f32, f32),
     pub denied: [f32; 6],
     pub ready: [f32; 4],
     pub coins: f32,
+    /// Length in ticks of the finisher that runs now.
+    pub finisher: u32,
+    /// An ability explained by the ability bar because it is still new, and for how long it has been.
+    pub lesson: Option<(Skill, f32)>,
+    /// All skills shown as cards: while the key is held, and for so many seconds from the start of a first run.
+    pub explain: bool,
+    pub cards: f32,
 }
+
+/// Seconds a lesson stays.
+pub const LESSON: f32 = 4.5;
 
 #[derive(Default)]
 struct Body {
@@ -174,18 +159,23 @@ struct Body {
 pub struct Session {
     pub sim: Sim,
     pub chart: Chart,
+    /// The air as it is now, and as it is when no boss changes it.
     pub environment: Environment,
+    calm: Environment,
+    mood: Mood,
     pub cues: Cues,
     pub feel: Feel,
     /// Arms and weapon are hidden in some captures.
     pub show_arms: bool,
     pub fx: Fx,
+    pub chain: crate::streak::Show,
     movers: Movers,
     actors: Actors,
     body: Body,
     lids: Vec<f32>,
     /// Shots of the player still on their way from the hand to the line of aim, with their age.
     launched: HashMap<pa_sim::EntityId, f32>,
+    looks: looks::Looks,
     pub time: f32,
 }
 
@@ -218,6 +208,7 @@ impl Session {
             movers: Movers::new(level, &r.library),
             lids: vec![0.0; level.sites.len()],
             launched: HashMap::new(),
+            looks: Default::default(),
             body: Body {
                 prev: pos,
                 now: pos,
@@ -227,6 +218,8 @@ impl Session {
             },
             chart,
             environment: regions::environment(region),
+            calm: regions::environment(region),
+            mood: Mood::default(),
             cues: Cues {
                 banner: Some((
                     region.name().to_string(),
@@ -238,6 +231,7 @@ impl Session {
             feel: Feel::default(),
             show_arms: true,
             fx,
+            chain: Default::default(),
             actors: Actors::default(),
             time: 0.0,
             sim,
@@ -252,8 +246,10 @@ impl Session {
             .iter()
             .map(|(id, e)| (id, e.clone()))
             .collect();
+        let lasted = self.sim.state.player.empowered > 0;
         self.sim.step(input);
         let events = std::mem::take(&mut self.sim.events);
+        self.note_weak(&events);
         for e in &events {
             if let SimEvent::EnemyDied { id, .. } = e
                 && let Some((_, body)) = dying.iter().find(|(i, _)| i == id)
@@ -261,8 +257,14 @@ impl Session {
                 self.actors.died(lib, body);
             }
             self.react(e);
+            let comfort = self.comfort();
+            self.chain
+                .event(e, &mut self.fx, &self.sim.state.player, comfort);
         }
         self.sim.events = events;
+        if lasted && self.sim.state.player.empowered == 0 {
+            self.finisher_ends();
+        }
         self.actors.tick(&self.sim);
         let p = &self.sim.state.player;
         let b = &mut self.body;
@@ -286,6 +288,13 @@ impl Session {
         b.kick *= 0.86;
         let strafe = p.vel.dot(right(p.yaw)) / 8.0;
         b.roll += (-strafe * 0.012 - b.roll) * 0.12;
+    }
+
+    pub fn comfort(&self) -> crate::streak::Comfort {
+        crate::streak::Comfort {
+            reduced_motion: self.feel.reduced_motion,
+            flashes: self.feel.flashes,
+        }
     }
 
     fn shake(&mut self, at: Vec3, power: f32) {
@@ -389,22 +398,7 @@ impl Session {
                     ..Default::default()
                 },
             ),
-            SimEvent::Dashed { from, dir, .. } => self.fx.burst(
-                *from + Vec3::Y * 0.2,
-                -*dir,
-                Burst {
-                    kind: K::MapleLeaf,
-                    count: 18,
-                    speed: (1.5, 5.0),
-                    up: 0.9,
-                    size: (0.10, 0.08),
-                    life: (0.5, 1.2),
-                    color: [1.35, 0.6, 0.3, 1.0],
-                    gravity: 4.0,
-                    drag: 2.0,
-                    ..Default::default()
-                },
-            ),
+            SimEvent::Dashed { from, dir, style } => self.dash_look(*from, *dir, *style),
             SimEvent::SkillReleased {
                 skill,
                 origin,
@@ -418,27 +412,7 @@ impl Session {
                         Skill::Ability(_) => 1.3,
                     };
                 }
-                self.fx.burst(
-                    *origin + *dir * 0.9 - right(self.sim.state.player.yaw) * 0.35 - Vec3::Y * 0.2,
-                    *dir,
-                    Burst {
-                        kind: K::Glow,
-                        count: 5,
-                        speed: (0.5, 3.0),
-                        up: 1.2,
-                        size: (0.025, 0.0),
-                        life: (0.12, 0.3),
-                        color: crate::fx::LEAF,
-                        additive: 1.0,
-                        ..Default::default()
-                    },
-                );
-                self.fx.flash(
-                    *origin + *dir * 0.6,
-                    4.0,
-                    light(crate::fx::LEAF, 0.35),
-                    0.12,
-                );
+                self.release_look(*skill, *origin, *dir);
             }
             SimEvent::SkillDenied { skill, .. } => {
                 let i = match skill {
@@ -461,55 +435,7 @@ impl Session {
                 normal,
                 actor,
                 ..
-            } => {
-                let c = projectile_look(*kind).trail;
-                self.fx.burst(
-                    *pos,
-                    *normal,
-                    Burst {
-                        kind: K::Spark,
-                        count: 1,
-                        speed: (0.0, 0.1),
-                        size: (0.30, 0.08),
-                        life: (0.08, 0.13),
-                        color: [1.0, 1.0, 0.86, 0.6],
-                        additive: 1.0,
-                        ..Default::default()
-                    },
-                );
-                self.fx.burst(
-                    *pos,
-                    *normal,
-                    Burst {
-                        kind: K::Streak,
-                        count: 6,
-                        speed: (2.0, 6.0),
-                        up: 0.9,
-                        size: (0.025, 0.0),
-                        life: (0.12, 0.3),
-                        color: c,
-                        additive: 0.8,
-                        gravity: 6.0,
-                        stretch: 0.05,
-                        ..Default::default()
-                    },
-                );
-                if actor.is_none() {
-                    self.fx.burst(
-                        *pos,
-                        *normal,
-                        Burst {
-                            kind: K::Puff,
-                            count: 3,
-                            speed: (0.4, 1.4),
-                            up: 0.7,
-                            size: (0.06, 0.22),
-                            color: [0.84, 0.74, 0.56, 0.6],
-                            ..Default::default()
-                        },
-                    );
-                }
-            }
+            } => self.impact(*kind, *pos, *normal, actor.is_some()),
             SimEvent::Explosion {
                 pos,
                 radius,
@@ -582,6 +508,7 @@ impl Session {
                 }
             }
             SimEvent::EnemyHurt {
+                id,
                 pos,
                 amount,
                 critical,
@@ -614,7 +541,10 @@ impl Session {
                         ..Default::default()
                     },
                 );
-                let color = if *critical {
+                let weak = self.looks.weak.contains(id);
+                let color = if weak {
+                    [1.0, 0.98, 0.84, 1.0]
+                } else if *critical {
                     [1.0, 0.76, 0.24, 1.0]
                 } else {
                     [c[0] * 0.4 + 0.6, c[1] * 0.4 + 0.55, c[2] * 0.4 + 0.48, 1.0]
@@ -623,7 +553,13 @@ impl Session {
                     *pos + Vec3::Y * 0.5,
                     short(*amount),
                     color,
-                    if *critical { 1.45 } else { 1.0 },
+                    if *critical {
+                        1.45
+                    } else if weak {
+                        1.25
+                    } else {
+                        1.0
+                    },
                 );
             }
             SimEvent::EnemyDied {
@@ -877,15 +813,12 @@ impl Session {
                 ))
             }
             SimEvent::BossStarted { boss, .. } => {
-                self.cues.banner = Some((
-                    boss.def().title.to_string(),
-                    self.sim.level().region.name().into(),
-                    0.0,
-                ));
+                self.cues.banner =
+                    Some((boss.def().title.to_string(), boss.def().epithet.into(), 0.0));
                 self.body.trauma = 0.8;
             }
             SimEvent::BossPhase { boss, phase, pos } => {
-                self.note(boss.def().phases[*phase as usize].name);
+                self.note(boss.def().phases[*phase as usize].line);
                 self.shake(*pos, 0.8);
                 self.fx.still(
                     K::GroundRing,
@@ -916,7 +849,101 @@ impl Session {
                 );
             }
             SimEvent::ExitOpened { .. } => self.note("The road onward is open"),
-            _ => {}
+            SimEvent::SeedFound { .. } => self.note("You found an heirloom seed"),
+            SimEvent::HeirloomPlanted { pos, .. } => {
+                self.note("It will stand when you come back.");
+                self.fx.burst(
+                    *pos + Vec3::Y * 0.3,
+                    Vec3::Y,
+                    Burst {
+                        kind: K::Glow,
+                        count: 14,
+                        speed: (0.3, 1.0),
+                        up: 1.2,
+                        size: (0.05, 0.0),
+                        color: [1.0, 0.8, 0.4, 1.0],
+                        additive: 1.0,
+                        ..Default::default()
+                    },
+                );
+            }
+            SimEvent::BossOpened { pos, broken, .. } => {
+                if *broken {
+                    self.shake(*pos, 0.6);
+                    self.fx.still(
+                        K::GroundRing,
+                        *pos + Vec3::Y * 0.2,
+                        (0.5, 7.0),
+                        0.6,
+                        [1.0, 0.84, 0.42, 1.0],
+                        1.0,
+                    );
+                }
+            }
+            SimEvent::BossUnravels { boss, pos, .. } => {
+                self.note(boss.def().farewell);
+                self.shake(*pos, 0.9);
+            }
+            SimEvent::BossRewarded {
+                trophy,
+                unhurt,
+                swift,
+                ..
+            } => {
+                let why = match (*unhurt, *swift) {
+                    (true, true) => "Unhurt and swift: choose twice",
+                    (true, false) => "Not a scratch: choose twice",
+                    (false, true) => "Swiftly done: choose twice",
+                    _ => "Choose a gift",
+                };
+                self.note(&format!("Trophy: {}. {why}", items::def(*trophy).name));
+            }
+            SimEvent::FogBegan { seconds } => {
+                let p = self.sim.state.player.pos;
+                self.cues.fog = (*seconds, *seconds);
+                self.fx.burst(
+                    p + Vec3::Y,
+                    Vec3::Y,
+                    Burst {
+                        kind: K::Puff,
+                        count: 26,
+                        speed: (1.0, 4.0),
+                        up: 0.2,
+                        size: (0.4, 0.9),
+                        life: (0.5, 1.2),
+                        color: [0.80, 0.82, 0.90, 0.6],
+                        gravity: 0.0,
+                        ..Default::default()
+                    },
+                );
+            }
+            SimEvent::HeirloomHarvested { old, .. } => {
+                self.cues.banner = Some((
+                    if *old {
+                        "The old tree gives again"
+                    } else {
+                        "The orchard remembers you"
+                    }
+                    .into(),
+                    "Choose its fruit".into(),
+                    0.0,
+                ));
+            }
+            SimEvent::CaskBanked { amount, kept, .. } => {
+                self.note(&format!("{amount} coins laid in. The cask keeps {kept}"));
+            }
+            SimEvent::CaskPaid { amount, .. } => {
+                self.cues.banner =
+                    Some(("The cask gives back".into(), format!("{amount} coins"), 0.0));
+            }
+            SimEvent::GraveFound { item, .. } => {
+                self.cues.banner = Some((
+                    "A lantern left for you".into(),
+                    items::def(*item).name.to_string(),
+                    0.0,
+                ));
+            }
+            other => self.look_event(other),
         }
     }
 
@@ -948,7 +975,7 @@ impl Session {
             yaw: yaw + n(47.0) * 0.03 * s,
             pitch: pitch + n(53.0) * 0.03 * s + b.kick * 0.006,
             roll: (b.roll + n(41.0) * 0.03 * s) * if still > 0.0 { 1.0 } else { 0.0 },
-            fov: (self.feel.fov + sprint).to_radians(),
+            fov: (self.feel.fov + sprint + self.chain.fov()).to_radians(),
             fp_fov: 50f32.to_radians(),
         };
         if p.health <= 0.0 {
@@ -1051,14 +1078,18 @@ impl Session {
     /// Everything to draw, `alpha` of the way from the previous tick to the current one.
     pub fn frame(&mut self, lib: &Library, yaw: f32, pitch: f32, alpha: f32, dt: f32) -> Frame {
         self.time += dt;
+        self.mood.step(&self.sim, dt);
+        self.environment = self.mood.air(&self.calm);
         let camera = self.camera(yaw, pitch, alpha);
         let wind = Vec3::new(self.environment.wind.x, 0.0, self.environment.wind.y)
             * (0.6 + self.environment.wind_strength);
         self.fx.step(dt, camera.eye, wind);
         let (mut dynamics, mut particles, mut lights) = (vec![], vec![], vec![]);
         self.movers.append(self.time, &mut dynamics);
+        let drawn = dynamics.len();
         self.actors
             .draw(&self.sim, lib, alpha, dt, self.time, &mut dynamics);
+        self.touch_enemies(&mut dynamics[drawn..]);
         self.sites(lib, dt, &mut dynamics, &mut particles, &mut lights);
         self.pickups(lib, &mut dynamics, &mut particles, &mut lights);
         self.projectiles(
@@ -1070,12 +1101,34 @@ impl Session {
             &mut particles,
             &mut lights,
         );
+        self.finisher(&camera, dt, &mut particles, &mut lights);
         self.fields(&mut particles, &mut lights);
-        self.allies(lib, &mut dynamics);
-        self.statuses(&mut particles, dt);
+        if let Some(b) = &self.sim.state.boss {
+            let mut stage = Stage {
+                particles: &mut particles,
+                lights: &mut lights,
+                time: self.time,
+            };
+            if let Some(feet) = self.actors.position(b.enemy, alpha) {
+                stage.fight(&self.sim, b, feet, camera.eye, &self.mood);
+            }
+            boss_show::braziers(&self.sim, lib, &mut dynamics, &mut stage);
+        }
+        self.allies(lib, &mut dynamics, &mut particles);
+        self.statuses(&mut particles);
+        self.charge_glow(&camera, &mut particles, &mut lights);
         if self.show_arms && !self.sim.state.player.burrowed() {
             self.arms(lib, &camera, alpha, dt, &mut dynamics);
         }
+        let comfort = self.comfort();
+        self.chain.frame(
+            dt,
+            &camera,
+            &self.sim.state.player,
+            &mut self.fx,
+            &mut lights,
+            comfort,
+        );
         self.fx.collect(&mut particles, &mut lights);
         let c = &mut self.cues;
         for v in [&mut c.hit, &mut c.kill, &mut c.coins]
@@ -1089,6 +1142,7 @@ impl Session {
         c.hurt_from.retain(|h| h.1 < 1.2);
         c.gained.iter_mut().for_each(|h| h.1 += dt);
         c.gained.retain(|h| h.1 < 5.0);
+        c.fog.0 = (c.fog.0 - dt).max(0.0);
         if let Some(b) = &mut c.banner {
             b.2 += dt;
         }
@@ -1097,9 +1151,24 @@ impl Session {
             n.1 += dt;
         }
         c.note.take_if(|n| n.1 > 2.6);
+        if let Some(l) = &mut c.lesson {
+            l.1 += dt;
+        }
+        c.lesson.take_if(|l| l.1 > LESSON);
+        // The cards make way as soon as there is something to do.
+        let start = self.sim.level().player_start;
+        if self.sim.state.player.pos.distance(start) > 5.0 || !self.sim.state.enemies.is_empty() {
+            c.cards = c.cards.min(0.3);
+        }
+        c.cards = (c.cards - dt).max(0.0);
         let p = &self.sim.state.player;
-        let low = (1.0 - p.health / (p.max_health() * 0.3).max(1.0)).clamp(0.0, 1.0)
-            * (0.35 + 0.1 * (self.time * 5.0).sin());
+        let throb = if self.feel.flashes {
+            0.1 * (self.time * 5.0).sin()
+        } else {
+            0.0
+        };
+        let low =
+            (1.0 - p.health / (p.max_health() * 0.3).max(1.0)).clamp(0.0, 1.0) * (0.35 + throb);
         let recent = c
             .hurt_from
             .iter()
@@ -1141,8 +1210,22 @@ impl Session {
                 SiteKind::Recycler => "cider_still",
                 SiteKind::ItemChoice => "offering_table",
                 SiteKind::Breakable if !spent => "barrel",
-                SiteKind::BossGate => "harvest_bell",
+                // The bell has done its work once the boss is up, and the arena is left clear.
+                SiteKind::BossGate
+                    if self.sim.state.boss.is_none() && !self.sim.state.exit_open =>
+                {
+                    "harvest_bell"
+                }
                 SiteKind::Exit => "exit_gate",
+                SiteKind::Heirloom => match self.sim.plot(i).map(|p| p.growth) {
+                    Some(Growth::Sprout) => "heirloom_sprout",
+                    Some(Growth::Sapling) => "heirloom_sapling",
+                    Some(Growth::Bearing) if spent => "heirloom_tree_bare",
+                    Some(Growth::Bearing) => "heirloom_tree",
+                    _ => "heirloom_plot",
+                },
+                SiteKind::Cask => "cider_cask",
+                SiteKind::Grave if !spent => "grave_lantern",
                 _ => "",
             };
             let at = Mat4::from_translation(s.position) * Mat4::from_rotation_y(s.yaw);
@@ -1186,6 +1269,23 @@ impl Session {
                         color: Vec3::new(1.0, 0.45, 0.15) * 0.8,
                     });
                 }
+                SiteKind::Grave if !spent => {
+                    beckon(particles, [1.0, 0.72, 0.38, 1.0], 6);
+                    lights.push(PointLight {
+                        position: s.position + Vec3::Y * 1.3,
+                        radius: 5.0,
+                        color: Vec3::new(1.0, 0.7, 0.32) * 0.7,
+                    });
+                }
+                SiteKind::Heirloom
+                    if !spent
+                        && self
+                            .sim
+                            .plot(i)
+                            .is_some_and(|p| p.growth == Growth::Bearing) =>
+                {
+                    beckon(particles, [1.0, 0.55, 0.25, 1.0], 8);
+                }
                 SiteKind::BossGate if gate_ready => beckon(particles, [1.0, 0.76, 0.32, 1.0], 12),
                 SiteKind::Exit if self.sim.state.exit_open => {
                     for k in 0..4 {
@@ -1211,7 +1311,7 @@ impl Session {
             let clip = match s.kind {
                 SiteKind::Chest | SiteKind::LargeChest | SiteKind::Secret => {
                     let l = &mut self.lids[i];
-                    *l = (*l + if spent { dt * 1.6 } else { 0.0 }).min(1.0);
+                    *l = (*l + if spent { dt * 3.0 } else { 0.0 }).min(1.0);
                     Some(("open", *l))
                 }
                 SiteKind::BossGate => Some(if self.sim.state.boss.is_some() {
@@ -1306,6 +1406,8 @@ impl Session {
             *age += dt;
             *age < 0.35 && sim.state.projectiles.get(*id).is_some()
         });
+        let pulse = self.seed_pulse();
+        let mut last = None;
         for (id, p) in self.sim.state.projectiles.iter() {
             let look = projectile_look(p.kind);
             let mut pos = if p.planted {
@@ -1324,8 +1426,9 @@ impl Session {
             if look.spin != 0.0 && !p.planted {
                 turn *= Quat::from_rotation_x(self.time * look.spin + id.slot as f32);
             }
+            // All seeds that wait swell together; one about to burst swells further.
             let grown = if p.planted {
-                1.1 + 0.12 * (self.time * 6.0 + id.slot as f32).sin()
+                1.15 + 0.35 * pulse + if p.fuse.is_some() { 0.6 } else { 0.0 }
             } else {
                 1.0
             };
@@ -1338,14 +1441,17 @@ impl Session {
                 ));
             }
             let c = look.trail;
+            looks::shed(
+                &look,
+                pos,
+                dir,
+                id.slot,
+                self.time,
+                self.feel.reduced_motion,
+                particles,
+            );
             if p.planted {
-                particles.push(Particle::sprite(
-                    K::Glow,
-                    pos,
-                    0.24,
-                    [c[0], c[1], c[2], 0.5],
-                    1.0,
-                ));
+                self.waiting_seed(pos, c, pulse, last.replace(pos), particles);
                 continue;
             }
             // An arc of light behind it, following the path it flew.
@@ -1367,7 +1473,7 @@ impl Session {
                     K::Beam,
                     back(step * i as f32),
                     back(step * (i as f32 + 1.25)),
-                    0.034 * k * (0.5 + p.radius * 2.0).min(1.6),
+                    0.034 * look.width * k * (0.5 + p.radius * 2.0).min(1.6),
                     [c[0], c[1], c[2], c[3] * k],
                     0.9,
                 ));
@@ -1380,11 +1486,11 @@ impl Session {
                     [c[0], c[1], c[2], 0.32 * look.glow],
                     1.0,
                 ));
-                if lights.len() < 8 {
+                if look.light > 0.0 && lights.len() < 8 {
                     lights.push(PointLight {
                         position: pos,
                         radius: 2.6,
-                        color: light(c, look.glow * 0.35),
+                        color: light(c, look.light),
                     });
                 }
             }
@@ -1394,22 +1500,28 @@ impl Session {
     fn fields(&self, particles: &mut Vec<Particle>, lights: &mut Vec<PointLight>) {
         for (id, f) in self.sim.state.fields.iter() {
             let hostile = f.side == Side::Enemy;
-            let c = match f.kind {
-                FieldKind::SporeCloud => [0.86, 0.62, 0.84, 1.0],
-                FieldKind::PoisonCloud | FieldKind::RotPuddle => [0.62, 0.80, 0.24, 1.0],
-                FieldKind::WildBloom => [0.98, 0.72, 0.80, 1.0],
-                FieldKind::ThornRing | FieldKind::FertilePatch => [0.52, 0.84, 0.36, 1.0],
-                FieldKind::FlamePatch => [1.0, 0.50, 0.14, 1.0],
-                FieldKind::FrostPatch => [0.66, 0.90, 1.0, 1.0],
-                FieldKind::ShockRing => [1.0, 0.70, 0.30, 1.0],
-                _ => [0.94, 0.84, 0.56, 1.0],
-            };
+            if f.kind.of_arena() {
+                Stage {
+                    particles,
+                    lights,
+                    time: self.time,
+                }
+                .ground(f, id.slot as f32 * 0.37);
+                continue;
+            }
+            let look = field_look(f.kind);
+            let c = look.color;
             let at = f.pos + Vec3::Y * 0.10;
             let seed = id.slot as f32 * 0.37;
             if f.delay > 0 {
                 // Warning on the ground, red for what will hurt the player.
                 let w = if hostile {
-                    [0.95, 0.25, 0.18, 0.85]
+                    [
+                        0.95,
+                        0.25,
+                        0.18,
+                        if self.feel.high_contrast { 1.0 } else { 0.85 },
+                    ]
                 } else {
                     [c[0], c[1], c[2], 0.6]
                 };
@@ -1417,13 +1529,26 @@ impl Session {
                     seed,
                     ..Particle::sprite(K::GroundZone, at, f.radius, w, 0.2)
                 });
+                self.field_edge(particles, f.kind, hostile, at, f.radius, 1.0, seed);
                 continue;
             }
+            if f.kind == FieldKind::Germination {
+                self.germination(f, particles);
+                continue;
+            }
+            if f.kind == FieldKind::HarvestMoon {
+                let k = (f.ticks as f32 / 30.0).min(1.0);
+                self.ground_loop(
+                    particles,
+                    f.pos,
+                    f.radius,
+                    0.14,
+                    looks::alpha(look.edge, k),
+                    0.8,
+                );
+            }
             if f.ring {
-                particles.push(Particle {
-                    seed,
-                    ..Particle::sprite(K::GroundRing, at, f.radius / 0.86, c, 0.7)
-                });
+                self.field_edge(particles, f.kind, hostile, at, f.radius, 1.0, seed);
                 for k in 0..28 {
                     let a = k as f32 / 28.0 * TAU;
                     particles.push(Particle {
@@ -1450,6 +1575,7 @@ impl Session {
                     0.25,
                 )
             });
+            self.field_edge(particles, f.kind, hostile, at, f.radius, fade, seed);
             let n = (f.radius * 7.0) as usize;
             for k in 0..n {
                 let h = |m: f32| ((k as f32 + 1.0) * m + seed).fract();
@@ -1458,152 +1584,14 @@ impl Session {
                     h(0.417).sqrt() * f.radius,
                     (self.time * (0.3 + 0.3 * h(0.271)) + h(0.733)).fract(),
                 );
-                let place = |a: f32, r: f32, y: f32| f.pos + Vec3::new(a.cos() * r, y, a.sin() * r);
-                let up = (t * PI).sin() * fade;
-                particles.push(match f.kind {
-                    FieldKind::FlamePatch => Particle {
-                        seed: t,
-                        ..Particle::sprite(
-                            K::Glow,
-                            place(a, r, 0.1 + t * 1.1),
-                            0.34 * (1.0 - t) + 0.05,
-                            [1.0, 0.62 - 0.35 * t, 0.12, up],
-                            1.0,
-                        )
-                    },
-                    FieldKind::WildBloom | FieldKind::FertilePatch => Particle {
-                        rotation: a + self.time,
-                        seed: t,
-                        ..Particle::sprite(
-                            K::Petal,
-                            place(a + self.time * 0.6, r, 0.15 + t * 1.5),
-                            0.10,
-                            [c[0], c[1], c[2], up],
-                            0.15,
-                        )
-                    },
-                    FieldKind::ThornRing => {
-                        let a = k as f32 / n as f32 * TAU;
-                        Particle::beam(
-                            K::Streak,
-                            place(a, f.radius, -0.1),
-                            place(a + 0.06, f.radius * 1.05, 0.7 + 0.5 * h(0.31)),
-                            0.075,
-                            [0.42, 0.34, 0.20, fade],
-                            0.0,
-                        )
-                    }
-                    FieldKind::Vortex | FieldKind::ThresherStorm => Particle {
-                        seed: h(0.9),
-                        rotation: t * 20.0,
-                        ..Particle::sprite(
-                            K::MapleLeaf,
-                            place(a + self.time * 5.0, r * (0.35 + t * 0.65), t * 3.6),
-                            0.12,
-                            [1.4, 0.8, 0.35, up],
-                            0.0,
-                        )
-                    },
-                    FieldKind::FrostPatch => Particle {
-                        ..Particle::sprite(
-                            K::Spark,
-                            place(a, r, 0.1 + t * 0.8),
-                            0.10,
-                            [0.8, 0.94, 1.0, up],
-                            0.8,
-                        )
-                    },
-                    _ => Particle {
-                        seed: h(0.9),
-                        rotation: a,
-                        ..Particle::sprite(
-                            K::Puff,
-                            place(a + t * 0.5, r, 0.25 + t * 0.9),
-                            0.26 + 0.22 * t,
-                            [c[0], c[1], c[2], up * 0.5],
-                            0.0,
-                        )
-                    },
-                });
+                particles.push(self.field_mote(f.kind, f, fade, (a, r, t), (k, n, h(0.9))));
             }
-            if matches!(f.kind, FieldKind::FlamePatch | FieldKind::WildBloom) {
+            if look.light > 0.0 && lights.len() < 10 {
                 lights.push(PointLight {
                     position: f.pos + Vec3::Y,
                     radius: f.radius * 2.0,
-                    color: light(c, 1.2 * fade),
+                    color: light(c, look.light * fade),
                 });
-            }
-        }
-    }
-
-    fn allies(&self, lib: &Library, out: &mut Vec<Dynamic>) {
-        for (id, a) in self.sim.state.allies.iter() {
-            let Some(mi) = lib
-                .find(&format!("ally_{}", snake(&format!("{:?}", a.kind))))
-                .or_else(|| lib.find("pumpkin_crawler"))
-            else {
-                continue;
-            };
-            let mesh = &lib.meshes[mi];
-            let mut pose = Pose::bind(mesh);
-            let (clip, t) = match a.action.kind {
-                ActionKind::Attack(_) => ("attack_0", action_time(&a.action, 0.0)),
-                _ => ("move", self.time * 1.3 + id.slot as f32 * 0.3),
-            };
-            if let Some(c) = mesh.clip(clip) {
-                pose.apply(mesh, c, t, 1.0);
-            }
-            let mut d = Dynamic::new(
-                mi,
-                Mat4::from_translation(a.pos)
-                    * Mat4::from_rotation_y(a.yaw + PI)
-                    * Mat4::from_scale(Vec3::splat(0.62)),
-            );
-            d.joints = pose.skin(mesh);
-            d.tint = Vec3::new(0.85, 1.15, 0.85);
-            out.push(d);
-        }
-    }
-
-    /// Slow wisps on everything afflicted.
-    fn statuses(&mut self, out: &mut Vec<Particle>, _dt: f32) {
-        for (id, e) in self.sim.state.enemies.iter() {
-            let Some(p) = self.actors.position(id, 1.0) else {
-                continue;
-            };
-            let d = e.def();
-            for (j, (kind, s)) in e.statuses.iter().enumerate() {
-                let c = status_color(kind);
-                let n = (2.0 + s.power.max(0.0).sqrt()).min(6.0) as usize;
-                for k in 0..n {
-                    let t = (self.time * 0.9 + k as f32 / n as f32 + j as f32 * 0.17).fract();
-                    let a = k as f32 * 2.4 + j as f32 + id.slot as f32;
-                    let q = p + Vec3::new(
-                        a.cos() * d.radius,
-                        d.height * (0.2 + 0.8 * t),
-                        a.sin() * d.radius,
-                    );
-                    out.push(Particle::sprite(
-                        if kind == StatusKind::Burn {
-                            K::Glow
-                        } else {
-                            K::Petal
-                        },
-                        q,
-                        if kind == StatusKind::Burn { 0.16 } else { 0.05 },
-                        [c[0], c[1], c[2], (t * PI).sin()],
-                        if kind == StatusKind::Burn { 1.0 } else { 0.3 },
-                    ));
-                }
-            }
-            if e.elite.is_some() {
-                out.push(Particle::sprite(
-                    K::GroundRing,
-                    p + Vec3::Y * 0.08,
-                    d.radius * 2.2,
-                    [1.0, 0.78, 0.36, 0.8],
-                    0.7,
-                ));
             }
         }
     }

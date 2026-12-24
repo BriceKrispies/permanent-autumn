@@ -141,17 +141,32 @@ pub fn shapes(asset: &str) -> &'static [Shape] {
         ] },
         "ha_arcade" => const { &[part([-2.875, 2.5, 0.0], [0.125, 2.5, 0.3]), part([0.0, 2.5, 0.0], [0.25, 2.5, 0.3]), part([2.875, 2.5, 0.0], [0.125, 2.5, 0.3])] },
         "ha_bulwark" => const { &[block(1.0, 1.3, 0.22)] },
-        "ha_stair" => const { &[slope([-8.0, 0.0, 0.0], [8.0, 4.0, 0.0], 1.6, 0.6)] },
+        "ha_stair" => const { &[
+            slope([-8.0, 0.0, 0.0], [8.0, 4.0, 0.0], 1.8, 0.6),
+            part([0.0, 2.8, 2.0], [8.0, 2.8, 0.15]), part([0.0, 2.8, -2.0], [8.0, 2.8, 0.15]),
+        ] },
         "ha_bridge_short" => const { &[
-            slope([-8.0, 0.0, 0.0], [8.0, 0.0, 0.0], 1.4, 0.5),
-            part([0.0, 0.6, 1.4], [8.0, 0.6, 0.06]), part([0.0, 0.6, -1.4], [8.0, 0.6, 0.06]),
+            slope([-8.0, 0.0, 0.0], [8.0, 0.0, 0.0], 2.2, 0.5),
+            part([0.0, 0.6, 2.4], [8.0, 0.6, 0.06]), part([0.0, 0.6, -2.4], [8.0, 0.6, 0.06]),
         ] },
         "ha_bridge_long" => const { &[
-            slope([-17.0, 0.0, 0.0], [17.0, 0.0, 0.0], 1.4, 0.5),
-            part([0.0, 0.6, 1.4], [17.0, 0.6, 0.06]), part([0.0, 0.6, -1.4], [17.0, 0.6, 0.06]),
+            slope([-17.0, 0.0, 0.0], [17.0, 0.0, 0.0], 2.2, 0.5),
+            part([0.0, 0.6, 2.4], [17.0, 0.6, 0.06]), part([0.0, 0.6, -2.4], [17.0, 0.6, 0.06]),
         ] },
         "ha_orrery" => const { &[part([-7.2, 7.0, 0.0], [0.95, 7.0, 0.95]), part([7.2, 7.0, 0.0], [0.95, 7.0, 0.95])] },
-        "ha_dial" => const { &[post(0.85, 1.36)] },
+        "ha_dial" => const { &[post(1.3, 2.4)] },
+        "ha_dec_fountain_0" | "ha_dec_fountain_1" => const { &[post(1.95, 1.2)] },
+        "ha_dec_blossom" => const { &[block(0.95, 1.0, 0.95)] },
+        "ha_dec_wheat" => const { &[block(1.7, 0.5, 0.8)] },
+        "ha_dec_canopy" => const { &[
+            part([-2.1, 1.65, -2.1], [0.12, 1.65, 0.12]), part([2.1, 1.65, -2.1], [0.12, 1.65, 0.12]),
+            part([-2.1, 1.65, 2.1], [0.12, 1.65, 0.12]), part([2.1, 1.65, 2.1], [0.12, 1.65, 0.12]),
+        ] },
+        "ha_dec_press" => const { &[block(1.5, 1.2, 1.1)] },
+        "ha_dec_bare" => const { &[post(0.35, 3.0)] },
+        "ha_dec_bench" => const { &[block(1.1, 0.9, 0.35)] },
+        "ha_dec_lectern" => const { &[post(0.4, 1.3)] },
+        "ha_dec_wall" => const { &[block(2.0, 1.3, 0.35)] },
         "ha_garden_bed" => const { &[block(1.2, 0.36, 0.7)] },
         "ha_maple_0" | "ha_maple_1" | "ha_maple_2" => const { &[post(0.5, 3.0)] },
         a if a.starts_with("ha_statue_") => const { &[post(1.0, 5.5)] },
@@ -188,6 +203,28 @@ pub fn shapes(asset: &str) -> &'static [Shape] {
         "bw_tower" => const { &[block(4.55, 24.0, 4.55)] },
         "bw_fountain" => const { &[post(2.6, 1.0)] },
         "bw_tent" => const { &[post(3.3, 3.0)] },
+        "bw_gwall" => const { &[block(2.1, 4.4, 0.7)] },
+        "bw_podium" => const { &[block(3.0, 0.9, 2.2)] },
+        "bw_gate" => {
+            const {
+                &[
+                    Post {
+                        x: -4.0,
+                        z: 0.0,
+                        radius: 0.45,
+                        height: 6.0,
+                        base: 0.0,
+                    },
+                    Post {
+                        x: 4.0,
+                        z: 0.0,
+                        radius: 0.45,
+                        height: 6.0,
+                        base: 0.0,
+                    },
+                ]
+            }
+        }
         "bw_banner" => const { &[post(0.18, 9.0)] },
         "bw_stall_a" | "bw_stall_b" | "bw_stall_c" => const { &[block(1.6, 2.2, 1.0)] },
         "bw_barrels" => const { &[block(0.8, 1.9, 0.45)] },

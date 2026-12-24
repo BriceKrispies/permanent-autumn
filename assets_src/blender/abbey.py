@@ -25,7 +25,15 @@ FLAGS = [(1.5, .36, .28), (1.6, 1.12, .38), (.42, .62, 1.2), (1.35, 1.35, 1.3), 
 # ---------------------------------------------------------------------------------------------------- small parts
 
 def stone(m, size, at, tint=HONEY, bevel=.04, wob=.012, seed=0, rot=np.eye(3), **kw):
-    return m.box(size, at, rot, "rock", tint, bevel, wob, seed, **kw)
+    """Dressed ashlar: the masonry material has courses of blocks about 0.35 x 0.7 m, so large faces read as laid stone."""
+    return m.box(size, at, rot, "masonry", tint, bevel, wob, seed, **kw)
+
+
+def courses(m, size, at, y0, y1, step=1.6, tint=None, seed=0):
+    """String courses: thin proud bands every `step` metres up the sides of a stone block `size` (x, z footprint) centred at `at`."""
+    tint = PALE * .97 if tint is None else tint; y = y0 + step
+    while y < y1 - .2:
+        stone(m, (size[0] + .12, .09, size[1] + .12), (at[0], y, at[1]), tint, .015, 0, seed); y += step
 
 
 def arch_path(cx, y0, s, z, n=8):
@@ -115,6 +123,7 @@ def tower_body(m, r, W, H, spire_h, seed=0, belfry=True):
         for sz in (-1, 1): quoin(t, sx * W / 2, sz * W / 2, min(H, 9.5), r, HONEY, .46)
     for y in (H * .3, H * .58, H - 6.9):
         stone(t, (W + .3, .2, W + .3), (0, y, 0), PALE, .03, 0, seed)
+    courses(t, (W, W), (0, 0), 0, H - 7.2, 1.3, seed=seed)
     for f in (0, 90, 180, 270):
         R = euler(0, f, 0)
         for y, h in ((H * .16, 1.9), (H * .44, 2.2)):
@@ -138,8 +147,10 @@ def church(seed=21):
     stone(m, (11.0, .34, .6), (0, .17, 13.3), PALE, .03, 0, seed); stone(m, (11.8, .18, .6), (0, .09, 13.85), PALE, .03, 0, seed)
     # nave and aisles
     stone(m, (10.2, NH, 21.4), (0, NH / 2, -1.8), HONEY, .06, .025, seed)
+    courses(m, (10.2, 21.4), (0, -1.8), 7.0, NH, 1.5, seed=seed)
     for s in (-1, 1):
         stone(m, (3.6, 7.0, 21.4), (s * 6.8, 3.5, -1.8), HONEY, .06, .025, seed + s)
+        courses(m, (3.6, 21.4), (s * 6.8, -1.8), 0, 7.0, 1.4, seed=seed)
         for y in (3.6, 8.2, 11.4): stone(m, (.3, .22, 21.5), (s * 8.62, y, -1.8), PALE, .03, 0, seed)
         for z in (-9.0, -4.5, 0.0, 4.5):
             lancet(m, v(s * 5.1, 8.7, z), 90 * s, 1.3, 3.0)
@@ -167,6 +178,7 @@ def church(seed=21):
         snow_lump(m, (s * 6.9, 7.9, -1.8), (1.5, .1, 10.6), euler(0, 0, -s * a), seed, 1)
     # west front: gable, towers, portal, rose window
     stone(m, (9.4, 13.8, 1.4), (0, 6.9, 9.7), HONEY, .05, .02, seed)
+    courses(m, (9.4, 1.4), (0, 9.7), 0, 13.6, 1.6, seed=seed)
     stone(m, (6.6, 6.6, 1.1), (0, 14.1, 9.6), HONEY, .04, .015, seed, euler(0, 0, 45))
     snow_lump(m, (0, 18.8, 9.7), (.3, .35, .9), seed=seed)
     stone(m, (9.8, .24, 1.7), (0, 3.7, 9.75), PALE, .03, 0, seed); stone(m, (9.8, .24, 1.7), (0, 7.9, 9.75), PALE, .03, 0, seed)
@@ -244,6 +256,7 @@ def gate(seed=27):
         x = s * 4.75
         stone(m, (4.5, 9.0, 5.0), (x, 4.5, 0), HONEY, .05, .02, seed + s)
         for y in (2.6, 5.4): stone(m, (4.7, .2, 5.2), (x, y, 0), PALE, .03, 0, seed)
+        courses(m, (4.5, 5.0), (x, 0), 0, 9.0, 1.1, seed=seed)
         stone(m, (4.9, .45, 5.4), (x, 9.2, 0), PALE, .04, .01, seed)
         for z in (-1, 1):
             f = 0 if z > 0 else 180
@@ -296,8 +309,8 @@ def bulwark(seed=25):
 
 
 def stair(seed=26):
-    """Broad stairway: a 16 m run rising 4 m, 3.2 m wide, tread nosings, plinth cheeks with balustrades, newels with lamps."""
-    r = rng(seed); m = Mesh(); R, RISE, W = 16.0, 4.0, 3.2
+    """Broad stairway: a 16 m run rising 4 m, 3.6 m wide, tread nosings, plinth cheeks with balustrades, newels with lamps."""
+    r = rng(seed); m = Mesh(); R, RISE, W = 16.0, 4.0, 3.6
     ang = math.atan2(RISE, R); L = math.hypot(R, RISE); deg = math.degrees(ang)
     m.box((L, .7, W), (0, RISE / 2 - .35 * math.cos(ang), 0), euler(0, 0, deg), "rock", HONEY, .04, seed=seed)
     for k in range(17):
@@ -317,14 +330,14 @@ def stair(seed=26):
 
 
 def bridge(L, seed):
-    """Suspension bridge along X: planked deck 2.8 m wide, rails, cables from end towers, hangers and strings of prayer flags."""
-    r = rng(seed); m = Mesh(); W, a = 2.8, L / 2 - .6
+    """Suspension bridge along X: planked deck 4.6 m wide, rails, cables from end towers, hangers and strings of prayer flags."""
+    r = rng(seed); m = Mesh(); W, a = 4.6, L / 2 - .6
     n = int(L / .3)
     for i in range(n):
         x = -L / 2 + (i + .5) * L / n
         m.box((L / n * .92, .10, W), (x, -.05, 0), mat="wood", tint=np.array(OAK) * r.uniform(.8, 1.1), bevel=.012, wob=.01, seed=i)
     for z in (-W / 2 + .2, W / 2 - .2): m.beam((-L / 2, -.3, z), (L / 2, -.3, z), .22, .25, mat="wood", tint=DARKOAK)
-    for z in (-1.4, 1.4):
+    for z in (-2.4, 2.4):
         for x in np.linspace(-L / 2 + .5, L / 2 - .5, int(L / 2.5) + 1): m.box((.12, 1.0, .12), (x, .5, z), mat="wood", tint=OAK, bevel=.01)
         m.beam((-L / 2 + .3, 1.02, z), (L / 2 - .3, 1.02, z), .09, .1, mat="wood", tint=OAK)
         for s in (-1, 1):
@@ -348,7 +361,7 @@ def statue(k, seed):
     stone(m, (2.4, .22, 2.4), (0, 1.66, 0), PALE, .04, .005, seed)
     m.lathe([(.7, y0), (.76, y0 + .15), (.62, y0 + .9), (.52, y0 + 1.7), (.44, y0 + 2.2), (.36, y0 + 2.55), (.22, y0 + 2.72), (.12, y0 + 2.8)], 14, "rock", S, lump=lambda a, i: 1 + .07 * np.sin(a * 6 + i * .8) * (i > 0))
     m.ball(.21, (0, y0 + 3.0, 0), "rock", S, 2)
-    m.lathe([(.34, y0 + 2.62), (.32, y0 + 2.95), (.17, y0 + 3.22), (0, y0 + 3.3)], 10, "rock", S * .96, lump=lambda a, i: 1 + .05 * math.sin(a * 5))
+    m.lathe([(.34, y0 + 2.62), (.32, y0 + 2.95), (.17, y0 + 3.22), (0, y0 + 3.3)], 10, "rock", S * .96, lump=lambda a, i: 1 + .05 * np.sin(a * 5))
     def arm(a, b, c, w=.1): m.tube([a, b, c], [w, w * .85, w * .7], 6, "rock", S, caps=True)
     if k == 0:
         arm(v(.34, y0 + 2.5, 0), v(.6, y0 + 2.7, .3), v(.55, y0 + 3.05, .5)); arm(v(-.34, y0 + 2.5, 0), v(-.62, y0 + 2.3, .3), v(-.5, y0 + 2.4, .62))
@@ -481,18 +494,181 @@ def rings():
 
 
 def dial():
-    """Seasonal dial: a stone pedestal 1.3 m high with a bronze face, twelve ticks, a gnomon, and a bronze arch carrying a sun
-    3 m up so the objective reads from far. Tinted per season."""
+    """Seasonal dial, 3.5 m tall, readable from 25 m: a three-step plinth, a drum with an engraved bronze ring, twelve hour
+    studs and a day ring, a great gnomon blade, two bronze arches carrying a lit sun at the top and a lit ring at the foot.
+    The glow parts are white so the placement tint colours the light for each season. Footprint: post radius 1.3."""
     m = Mesh()
-    m.lathe([(.72, 0), (.85, .25), (.8, 1.0), (.9, 1.12), (.92, 1.3), (0, 1.3)], 16, "rock", HONEY)
-    m.lathe([(.98, 1.3), (1.0, 1.36), (0, 1.36)], 24, "brass", BRASS)
+    stone(m, (4.2, .22, 4.2), (0, .11, 0), PALE, .04, .01, 1); stone(m, (3.4, .26, 3.4), (0, .35, 0), HONEY, .04, .01, 2); stone(m, (2.7, .3, 2.7), (0, .63, 0), PALE, .04, .01, 3)
+    m.lathe([(1.18, .78), (1.1, 1.0), (.96, 1.55), (1.04, 1.7), (1.08, 1.82), (0, 1.82)], 20, "masonry", HONEY, uscale=6)
+    m.lathe([(1.14, .86), (1.2, .9), (1.2, .96), (1.12, 1.0)], 20, "glow", (1.0, 1.0, 1.0))
+    m.lathe([(1.1, 1.82), (1.14, 1.9), (0, 1.9)], 28, "brass", BRASS)
+    for R, w in ((1.0, .035), (.72, .03), (.4, .03)):
+        m.tube([v(R * math.cos(a), 1.915, R * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 49)], w, 5, "brass", BRONZE * 1.2, caps=False)
     for i in range(12):
-        a = i * 2 * math.pi / 12; m.box((.05, .03, .18), (math.sin(a) * .8, 1.38, math.cos(a) * .8), euler(0, math.degrees(a), 0), "brass", BRASS, bevel=0)
-    m.beam((0, 1.36, 0), (0, 1.9, -.55), .06, .06, mat="brass", tint=BRASS)
-    m.tube([v(1.05 * math.cos(a), 1.4 + 1.5 * math.sin(a), 0) for a in np.linspace(0, math.pi, 21)], .05, 6, "brass", BRASS, caps=False)
-    m.tube([v(0, 1.4, 1.05 * math.cos(a)) + v(0, 1.5 * math.sin(a), 0) for a in np.linspace(0, math.pi, 21)], .05, 6, "brass", BRASS, caps=False)
-    m.ball(.2, (0, 3.0, 0), "glow", (1.0, .76, .32), 2)
+        a = i * 2 * math.pi / 12; ang = math.degrees(a)
+        m.box((.1, .05, .26), (math.sin(a) * .86, 1.94, math.cos(a) * .86), euler(0, ang, 0), "brass", BRONZE * 1.3, bevel=0)
+        m.ball(.07, (math.sin(a) * 1.04, 1.95, math.cos(a) * 1.04), "glow", (1.0, 1.0, 1.0), 1)
+    # the gnomon: a triangular blade and its brace
+    m.box((.1, 2.3, 1.7), (0, 3.0, -.1), euler(32, 0, 0), "brass", BRONZE, .02)
+    m.box((.2, .3, 1.2), (0, 2.0, 0), mat="brass", tint=BRONZE, bevel=.03)
+    m.beam((0, 1.9, .7), (0, 2.5, -.2), .09, .09, mat="brass", tint=BRONZE)
+    # armillary arches and the sun
+    for yaw in (0, 90):
+        m.tube([v(0, 1.9, 0) + euler(0, yaw, 0) @ v(1.25 * math.cos(a), 1.5 * math.sin(a) * 1.05, 0) for a in np.linspace(0, math.pi, 25)], .06, 6, "brass", BRONZE, caps=False)
+    m.ball(.38, (0, 3.3, 0), "glow", (1.0, 1.0, 1.0), 2)
+    for i in range(8):
+        a = i * math.pi / 4; m.beam(v(.46 * math.cos(a), 3.3 + .46 * math.sin(a), 0), v(.78 * math.cos(a), 3.3 + .78 * math.sin(a), 0), .05, .05, mat="glow", tint=(1.0, 1.0, 1.0))
     m.paint(dirt_gradient(.8)); return m.bake_ao(.6, 8)
+
+
+def planter(m, at, size=1.7, h=.7, seed=0):
+    stone(m, (size, h, size), (at[0], h / 2, at[1]), HONEY, .05, .02, seed); stone(m, (size + .2, .12, size + .2), (at[0], h, at[1]), PALE, .03, 0, seed)
+    m.box((size - .3, .06, size - .3), (at[0], h + .02, at[1]), mat="wood", tint=(.42, .32, .26), bevel=0)
+
+
+def fountain(frozen, seed=91):
+    """Round basin 3.8 m across on two steps, a tiered bowl and a plume: falling water, or ice spikes and a frozen sheet."""
+    r = rng(seed + frozen); m = Mesh()
+    m.lathe([(2.0, 0), (2.05, .5), (1.9, .62), (1.7, .55), (1.7, .2), (0, .2)], 22, "masonry", HONEY, uscale=8)
+    surf = (.8, .98, 1.22) if frozen else (.46, .92, 1.45)
+    m.lathe([(1.7, .5), (0, .5)], 22, "snow" if frozen else "glow", surf)
+    m.lathe([(.5, .2), (.38, .6), (.34, 1.4), (.7, 1.55), (.9, 1.75), (.6, 1.72), (.2, 1.62), (0, 1.62)], 14, "masonry", PALE, uscale=4)
+    if frozen:
+        for i in range(14):
+            a = r.uniform(0, 6.28); d = r.uniform(.1, .8); L = r.uniform(.5, 1.6)
+            m.lathe([(.12, 0), (.05, L * .6), (0, L)], 5, "snow", ICE, (d * math.cos(a), 1.7 if d < .5 else 1.6, d * math.sin(a)))
+        for i in range(9):
+            a = i * 2 * math.pi / 9; m.lathe([(.07, 0), (.03, -.4), (0, -.7)], 5, "snow", ICE, (.9 * math.cos(a), 1.7, .9 * math.sin(a)))
+    else:
+        for i in range(10):
+            a = i * 2 * math.pi / 10
+            m.tube([v(0, 1.7, 0), v(.55 * math.cos(a), 2.3, .55 * math.sin(a)), v(1.25 * math.cos(a), 1.5, 1.25 * math.sin(a))], [.05, .045, .03], 5, "glow", (.6, 1.0, 1.4), caps=False)
+        m.lathe([(.12, 1.7), (.06, 2.7), (0, 3.2)], 6, "glow", (.7, 1.05, 1.4))
+    return m.bake_ao(.7, 8)
+
+
+def blossom(seed=92):
+    """A blossom tree in a stone planter: pink and white, 4.4 m."""
+    m = Mesh(); planter(m, (0, 0), 1.9, .7, seed)
+    m.merge(nature.tree(seed, H=4.2, spread=1.9, tint=(1.62, 1.0, 1.2), tint2=(1.62, 1.5, 1.52), card="leaf_oval", trunk=.2, boughs=5, card_size=.9, density=26, gnarl=.28, lean=.1, mass_r=.85), np.eye(3), (0, .75, 0))
+    return m
+
+
+def wheat(seed=93):
+    """Wheat bed 3.4 x 1.6 m: a stone trough of dense golden stalks with heavy ears."""
+    r = rng(seed); m = Mesh()
+    m.box((3.4, .4, 1.6), (0, .2, 0), mat="masonry", tint=HONEY, bevel=.04, wob=.02, seed=seed); m.box((3.1, .06, 1.3), (0, .4, 0), mat="wood", tint=(.42, .32, .24), bevel=0)
+    for i in range(110):
+        x, z = r.uniform(-1.45, 1.45), r.uniform(-.6, .6); h = r.uniform(.8, 1.15); lean = r.normal(0, .08)
+        m.tube([v(x, .4, z), v(x + lean, .4 + h * .6, z), v(x + lean * 2.4, .4 + h, z + r.normal(0, .05))], [.014, .012, .01], 3, "straw", np.array((1.62, 1.28, .55)) * r.uniform(.9, 1.1), caps=False)
+        m.ball(.05, (x + lean * 2.5, .4 + h + .04, z), "straw", (1.7, 1.3, .5), 0, squash=(1, 2.6, 1), solid=False)
+    return m.bake_ao(.5, 8)
+
+
+def canopy(seed=94):
+    """Sun canopy 4.6 m square on four posts at 3.3 m, a scalloped cloth roof with a golden sun, ropes and a bench of cushions."""
+    r = rng(seed); m = Mesh()
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            m.box((.2, 3.3, .2), (sx * 2.1, 1.65, sz * 2.1), mat="wood", tint=DARKOAK, bevel=.02); m.ball(.13, (sx * 2.1, 3.38, sz * 2.1), "brass", BRONZE, 1)
+    for s in (-1, 1):
+        m.beam((-2.1, 3.25, s * 2.1), (2.1, 3.25, s * 2.1), .16, .16, mat="wood", tint=DARKOAK); m.beam((s * 2.1, 3.25, -2.1), (s * 2.1, 3.25, 2.1), .16, .16, mat="wood", tint=DARKOAK)
+    for k in range(10):
+        x = -2.25 + k * .5; col = (1.6, 1.2, .4) if k % 2 == 0 else (1.5, 1.45, 1.3)
+        m.box((.5, .04, 4.7), (x + .25, 3.45 + .22 * (1 - abs(x + .25) / 2.25), 0), euler(0, 0, 0), "cloth", col, 0, solid=False)
+        m.ball(.22, (x + .25, 3.3, 2.4), "cloth", col, 1, squash=(1, .5, .4), solid=False)
+    m.lathe([(1.2, 3.62), (0, 3.7)], 20, "glow", (1.0, .85, .4))
+    m.paint(dirt_gradient(.6)); return m.bake_ao(.6, 6, ground=False)
+
+
+def press(seed=95):
+    """Cider press: a plank bed on a stone base, two oak posts, a crossbeam and a threaded screw, with barrels and a crate of apples."""
+    r = rng(seed); m = Mesh()
+    stone(m, (3.0, .4, 2.2), (0, .2, 0), HONEY, .04, .01, seed)
+    m.box((2.2, .3, 1.6), (0, .55, 0), mat="wood", tint=OAK, bevel=.03)
+    for s in (-1, 1): m.box((.3, 3.2, .3), (s * 1.1, 2.0, 0), mat="wood", tint=DARKOAK, bevel=.03)
+    m.box((2.8, .36, .4), (0, 3.5, 0), mat="wood", tint=DARKOAK, bevel=.03)
+    m.lathe([(.1, 3.7), (.14, 2.0), (.1, 1.6), (0, 1.6)], 8, "metal", (.5, .48, .45), (0, 0, 0))
+    m.beam((-1.2, 3.1, 0), (1.2, 3.1, 0), .1, .1, mat="wood", tint=OAK); m.box((1.6, .22, 1.2), (0, 1.5, 0), mat="wood", tint=OAK, bevel=.02)
+    for i, (x, z) in enumerate(((-2.1, .8), (-2.3, -.6), (2.2, .6))):
+        m.lathe([(.42, 0), (.5, .35), (.52, .65), (.5, .95), (.42, 1.1), (0, 1.1)], 12, "wood", OAK, (x, 0, z))
+        for y in (.25, .85): m.lathe([(.5, y), (.54, y + .05), (.54, y + .1), (.5, y + .14)], 12, "metal", (.4, .38, .36), (x, 0, z))
+    m.box((1.2, .5, .8), (2.1, .25, -.9), mat="wood", tint=OAK, bevel=.02)
+    for i in range(10): m.ball(.13, (1.75 + .18 * (i % 4), .58, -1.1 + .2 * (i // 4)), "fruit", (1.45, .3, .2), 1)
+    return m.bake_ao(.6, 8)
+
+
+def bare(seed=96):
+    """Bare winter tree, 5.5 m: black boughs with snow along them and frost on the tips."""
+    r = rng(seed); m = Mesh(); H = 5.5
+    tp = nature.path((0, -.25, 0), (r.normal(0, .1), 1, r.normal(0, .1)), H * .5, r, 6, .12, .1)
+    m.tube(tp, .3 * np.array([1.5, 1.1, .95, .9, .85, .8, .7]), 9, "bark", (.5, .42, .4), .5, .14, seed)
+    for i in range(9):
+        a = i * 2.4 + r.normal(0, .3); d = v(math.cos(a), r.uniform(.4, 1.0), math.sin(a)); s0 = tp[3 + i % 4]
+        bp = nature.path(s0, d, r.uniform(1.8, 3.0), r, 5, .25, .08); m.tube(bp, .13 * np.linspace(1, .3, 6), 6, "bark", (.5, .42, .4), .5, .1, seed + i)
+        rb = .13 * np.linspace(1, .3, 6); m.tube(bp + v(0, 1, 0) * (rb * .55)[:, None], rb * np.array([.2, .8, .9, .85, .8, .3]), 6, "snow", SNOW, 0, .25, seed + i)  # snow lies along the top of the bough
+        sp = nature.path(bp[3], unit(d + r.normal(0, .8, 3)), 1.2, r, 3, .3, .05); m.tube(sp, .05 * np.linspace(1, .3, 4), 5, "bark", (.5, .42, .4), 0, .1, seed, caps=False)
+    return m.bake_ao(.7, 10)
+
+
+def bench(seed=97):
+    """Stone bench 2.2 m long with a carved back rest and a dusting of snow."""
+    m = Mesh()
+    for s in (-1, 1): stone(m, (.3, .45, .7), (s * .85, .22, 0), HONEY, .03, .01, seed)
+    stone(m, (2.2, .14, .6), (0, .5, 0), PALE, .03, .01, seed); stone(m, (2.2, .5, .12), (0, .85, -.28), HONEY, .03, .01, seed)
+    snow_lump(m, (0, .6, 0), (.9, .05, .22), seed=seed)
+    return m.bake_ao(.4, 6)
+
+
+def lectern(seed=98):
+    """Book stand: a turned stone shaft with a slanted desk and an open book."""
+    m = Mesh()
+    m.lathe([(.4, 0), (.3, .12), (.14, .3), (.12, .9), (.2, 1.05), (.0, 1.05)], 10, "masonry", HONEY, uscale=2)
+    m.box((.9, .06, .7), (0, 1.22, 0), euler(24, 0, 0), "wood", OAK, .01); m.box((.74, .03, .52), (0, 1.27, .01), euler(24, 0, 0), "canvas", (1.5, 1.45, 1.3), 0, solid=False)
+    return m.bake_ao(.4, 6)
+
+
+def low_wall(seed=99):
+    """Cover wall 4 m long and 1.2 m high, ashlar with a coping and snow on top."""
+    m = Mesh()
+    stone(m, (4.0, 1.2, .6), (0, .6, 0), HONEY, .04, .015, seed); stone(m, (4.2, .14, .8), (0, 1.27, 0), PALE, .03, 0, seed); courses(m, (4.0, .6), (0, 0), 0, 1.2, .4, seed=seed)
+    snow_lump(m, (0, 1.4, 0), (1.9, .1, .32), seed=seed)
+    return m.bake_ao(.5, 6)
+
+
+def far_chapel(seed=101):
+    """Small distant chapel 8 m long with a bell turret, for the free pillars."""
+    r = rng(seed); m = Mesh(); H = 4.2
+    stone(m, (4.4, H, 7.0), (0, H / 2, 0), HONEY, .05, .02, seed); courses(m, (4.4, 7.0), (0, 0), 0, H, 1.0, seed=seed)
+    t = Mesh(); roof(t, 7.4, 4.6, H, 2.6, r, ROOF, .4); m.merge(t, euler(0, 90, 0), (0, 0, 0))
+    stone(m, (1.5, 6.5, 1.5), (0, 3.25, -3.6), HONEY, .04, .015, seed); t = Mesh(); spire(t, 1.5, 6.5, 3.6, seed=seed); m.merge(t, np.eye(3), (0, 0, -3.6))
+    lancet(m, v(0, 1.2, 3.52), 0, .7, 1.8); lancet(m, v(0, 1.2, -3.52), 180, .7, 1.8)
+    snow_lump(m, (0, H + 2.7, 0), (.4, .14, 3.4), seed=seed)
+    return m.bake_ao(.8, 6)
+
+
+def span(seed=102):
+    """Small stone-and-rope footbridge, 12 m long and 1.4 m wide, with prayer flags, for the distance."""
+    r = rng(seed); m = Mesh(); L = 12.0
+    for i in range(int(L / .4)):
+        m.box((.36, .08, 1.4), (-L / 2 + (i + .5) * .4, -.04, 0), mat="wood", tint=np.array(OAK) * r.uniform(.8, 1.1), bevel=.01)
+    for z in (-.7, .7):
+        m.beam((-L / 2, .9, z), (L / 2, .9, z), .06, .06, mat="wood", tint=OAK)
+        for x in (-L / 2, L / 2): m.box((.2, 1.6, .2), (x, .8, z), mat="wood", tint=DARKOAK, bevel=.01)
+        for i in range(10):
+            x = -L / 2 + .6 + i * (L - 1.2) / 9; m.box((.3, .38, .012), (x, .72, z), euler(0, 0, 0), "cloth", np.array(FLAGS[i % 5]), 0, solid=False)
+    return m.bake_ao(.5, 6, ground=False)
+
+
+def waterfall(seed=103):
+    """Waterfall ribbon 24 m high, hung from the origin down +Y, front +Z: white sheets with a pale mist at the foot."""
+    r = rng(seed); m = Mesh()
+    for k in range(3):
+        w = r.uniform(.8, 1.4); x = (k - 1) * .9
+        pts = [v(x + .2 * math.sin(t * 5 + k), -t * 24, .35 * t * t + .2 * t) for t in np.linspace(0, 1, 14)]
+        m.tube(pts, [w * .5, w * .55, w * .6, w * .7, w * .6, w * .6, w * .66, w * .7, w * .62, w * .7, w * .8, w * .9, w, w * 1.1], 6, "glow", np.array((1.0, 1.06, 1.12)) * (.9 + .1 * k), caps=False, oval=.35, solid=False)
+    m.ball(5.0, (0, -24, .8), "leafcore", (1.2, 1.26, 1.4), 2, .3, seed, (1.0, .45, .8), ao=1.0, solid=False)
+    return m
 
 
 def inlay(R=24.0, seg=72):
@@ -509,10 +685,13 @@ def inlay(R=24.0, seg=72):
             for q in range(4):
                 a, b = q * seg // 4, (q + 1) * seg // 4
                 Fq = [f for j in range(a, b) for f in ([j, j + 1, n + j + 1], [j, n + j + 1, n + j])]
-                m.add(P, np.tile([0, 1, 0], (len(P), 1)), P[:, [0, 2]] * .5, Fq, "rock", seasons[q])
+                m.add(P, np.tile([0, 1, 0], (len(P), 1)), P[:, [0, 2]], Fq, "cobble", seasons[q])
             continue
         tint = BRASS if 8.0 <= r0 < 8.2 else ((1.5, 1.46, 1.36) if i % 2 == 0 else (1.16, 1.12, 1.06))
-        m.add(P, np.tile([0, 1, 0], (len(P), 1)), P[:, [0, 2]] * .5, F, "rock", tint)
+        m.add(P, np.tile([0, 1, 0], (len(P), 1)), P[:, [0, 2]], F, "cobble", tint)
+    for i in range(96):
+        a = i * math.pi / 48; r0, r1 = (3.0, 8.0) if i % 2 else (10.5, 16.0)
+        m.box((.07, .03, r1 - r0), (math.sin(a) * (r0 + r1) / 2, .03, math.cos(a) * (r0 + r1) / 2), euler(0, math.degrees(a), 0), "metal", (.34, .3, .3), bevel=0, solid=False)
     for i in range(12):
         a = i * math.pi / 6; L = 21.0 if i % 3 == 0 else 14.0
         m.box((.22, .03, L), (math.sin(a) * L / 2 + 0, .05, math.cos(a) * L / 2), euler(0, math.degrees(a), 0), "brass", BRASS, bevel=0, solid=False)
@@ -541,7 +720,10 @@ ASSETS = {
     "ha_brazier": brazier, "ha_standard": standard,
     **{f"ha_outcrop_{i}": (lambda i=i: outcrop(i + 1)) for i in range(3)},
     **{f"ha_mist_{i}": (lambda i=i: mist(i + 5)) for i in range(3)},
-    "ha_orrery": orrery, "ha_orrery_rings": rings, "ha_dial": dial, "ha_arena_inlay": inlay, "ha_garden_bed": garden_bed,
+    "ha_orrery": orrery, "ha_orrery_rings": rings, "ha_dial": dial,
+    "ha_dec_fountain_0": lambda: fountain(0), "ha_dec_fountain_1": lambda: fountain(1), "ha_dec_blossom": blossom, "ha_dec_wheat": wheat,
+    "ha_dec_canopy": canopy, "ha_dec_press": press, "ha_dec_bare": bare, "ha_dec_bench": bench, "ha_dec_lectern": lectern, "ha_dec_wall": low_wall,
+    "ha_dec_chapel": far_chapel, "ha_dec_span": span, "ha_dec_fall": waterfall, "ha_arena_inlay": inlay, "ha_garden_bed": garden_bed,
     "ha_maple_0": lambda: maple(71, 6.4, 3.2, nature.SCARLET, nature.GOLD, "leaf_maple", .32, .34, 1.2),
     "ha_maple_1": lambda: maple(72, 5.6, 2.9, nature.ORANGE, nature.RED, "leaf_oval", .4, .36, 1.05),
     "ha_maple_2": lambda: maple(73, 8.6, 4.4, nature.SCARLET, nature.RED, "leaf_maple", .22, .3, 1.45),

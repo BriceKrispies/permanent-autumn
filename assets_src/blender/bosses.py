@@ -196,6 +196,7 @@ def harvest_warden():
     lie = pose(chest=(-80, 0, 20), hips=((-30, 0, 12), (0, -1.1, .2)), head=(-30, 0, 30), armR=(-10, 0, -90), armL=(-10, 0, 90), thighR=(-20, 0, 0), thighL=(20, 0, 0), hat=(0, 0, 20))
     reactions(g, stand, pose(chest=(-14, 0, 10), head=(-12, 12, -10), armR=(-30, 0, -40), armL=(-20, 0, 40)), pose(chest=(-40, 0, 14), hips=((-10, 0, 8), (0, -.2, 0)), head=(-20, 0, 20)), lie, lie)
     g.clip("transform", 1, clipseq(stand, (0, {}), (.3, pose(chest=(-14, 0, 0), armR=(-120, 0, -40), armL=(-120, 0, 40), head=(-14, 0, 0), hat=(0, 0, 6))), (.6, pose(chest=(12, 0, 0), armR=(-40, 0, -20), armL=(-40, 0, 20))), (1, {})))
+    g.clip("entrance", 1, clipseq(stand, (0, lie), (.22, mix(lie, pose(armR=(-130, 0, -30), head=(-10, 0, 0)))), (.42, pose(chest=(48, 0, 0), hips=((16, 0, 0), (0, -.6, .1)), armR=(-60, 0, -20), armL=(-70, 0, 24), head=(20, 0, 0))), (.62, pose(chest=(30, 0, -8), hips=((6, 0, 0), (0, -.25, 0)), armR=(-20, 0, -14), armL=(-30, 0, 16))), (.8, pose(chest=(-14, 0, 0), armR=(-120, 0, -40), armL=(-120, 0, 40), head=(-16, 0, 0), hat=(0, 0, 6))), (1, {})))
     return m, g
 
 
@@ -331,6 +332,7 @@ def festival_king():
     lie = pose(chest=(-62, 0, 16), hips=((-20, 0, 8), (0, -1.0, .1)), head=(-30, 0, 24), armR=(-10, 0, -90), armL=(-10, 0, 90), ribR0=(0, 0, 70), ribL0=(0, 0, -70), thighR=(-20, 0, 0), thighL=(10, 0, 0), crown=(0, 0, 20))
     reactions(g, stand, pose(chest=(-14, 0, 8), head=(-12, 10, -8), armR=(-30, 0, -40), armL=(-20, 0, 40), crown=(0, 0, 10)), pose(chest=(-30, 0, 10), hips=((-8, 0, 4), (0, -.2, 0)), head=(-20, 0, 14), armR=(-30, 0, -50), armL=(-30, 0, 50)), lie, lie)
     g.clip("transform", 1, clipseq(stand, (0, {}), (.35, pose(chest=((-10, 0, 0), (0, .15, 0)), head=(-8, 0, 0), armR=(-120, 0, -40), armL=(-120, 0, 40), crown=(0, 0, 10))), (.7, pose(chest=((6, 0, 0), (0, .05, 0)), armR=(-40, 0, -20), armL=(-40, 0, 20))), (1, {})))
+    g.clip("entrance", 1, clipseq(stand, (0, pose(armR=(-20, 0, -80), armL=(-20, 0, 80), head=(20, 0, 0), thighR=(-16, 0, 0), thighL=(12, 0, 0))), (.7, pose(armR=(-20, 0, -70), armL=(-20, 0, 70), head=(10, 0, 0), bell=(14, 0, 0))), (.8, pose(chest=(14, 0, 0), hips=((6, 0, 0), (0, -.3, 0)), armR=(-20, 0, -40), armL=(-20, 0, 40), bell=(-20, 0, 0))), (.9, pose(chest=(34, 0, 0), head=(16, 0, 0), armR=(-30, 0, -60), armL=(-60, 0, -10), bell=(10, 0, 0))), (1, {})))
     return m, g
 
 
@@ -548,6 +550,7 @@ def keeper_of_seasons():
     lie = pose(body=((0, 0, 40), (0, -1.1, 0)), head=(0, 0, 22), armR=(-20, 0, -60), armL=(-20, 0, 60), ringA=((0, 0, 40), (0, -.5, 0)), ringB=((30, 0, 0), (0, -.5, 0)), ringC=((0, 0, 20), (0, -.5, 0)))
     reactions(g, stand, pose(body=((0, 0, 8), (0, 0, 0)), head=(0, 0, -8), armR=(-30, 0, -50), armL=(-30, 0, 50)), pose(body=((0, 0, 20), (0, -.3, 0))), lie, lie)
     g.clip("transform", 1, clipseq(stand, (0, {}), (.5, mix(pose(armR=(0, 0, -50), armL=(0, 0, 50)), {"ringA": ((0, 0, 180), (0, .4, 0)), "ringB": ((180, 0, 0), (0, .4, 0)), "ringC": ((0, 180, 0), (0, .4, 0))})), (1, {})))
+    g.clip("entrance", 1, clipseq(stand, (0, pose(head=(26, 0, 0), armR=(-40, 0, 10), armL=(-40, 0, -10))), (.3, mix(pose(head=(22, 0, 0), armR=(-40, 0, 6), armL=(-40, 0, -6)), {"ringA": ((0, 0, 60), (0, 0, 0))})), (.6, mix(pose(head=(8, 0, 0), armR=(-20, 0, -30), armL=(-20, 0, 30)), {"ringA": ((0, 0, 170), (0, .2, 0)), "ringB": ((90, 0, 0), (0, .2, 0)), "ringC": ((0, 90, 0), (0, .2, 0))})), (.85, mix(pose(head=(-8, 0, 0), armR=(0, 0, -60), armL=(0, 0, 60)), {"ringA": ((0, 0, 330), (0, .3, 0)), "ringB": ((250, 0, 0), (0, .3, 0)), "ringC": ((0, 250, 0), (0, .3, 0))})), (1, {"ringA": ((0, 0, 360), (0, 0, 0)), "ringB": ((360, 0, 0), (0, 0, 0)), "ringC": ((0, 360, 0), (0, 0, 0))})))
     return m, g
 
 
@@ -660,6 +663,7 @@ def winter_crown():
     lie = pose(hips=((0, 0, 30), (0, -1.6, 0)), chest=(0, 0, 20), crown=((0, 0, 40), (0, -.2, 0)), head=(10, 0, 20), armR=(-10, 0, -90), armL=(-10, 0, 90), thighR=(-20, 0, 0), thighL=(30, 0, 0), skirt1=(0, 0, 0))
     reactions(g, stand, pose(chest=(-10, 0, 0), head=(-8, 0, 0), crown=((0, 0, 8), (0, 0, 0)), armR=(-30, 0, -40), armL=(-30, 0, 40)), pose(hips=((0, 0, 20), (0, -.7, 0)), crown=((0, 0, 20), (0, 0, 0)), chest=(0, 0, 10)), lie, lie)
     g.clip("transform", 1, clipseq(stand, (0, {}), (.5, pose(crown=((0, 0, 0), (0, .4, 0), 1.15), armR=(-30, 0, -30), armL=(-30, 0, 30), cloakM=(-6, 0, 0), shards=((0, 180, 0), (0, 0, 0), 1.4))), (1, {})))
+    g.clip("entrance", 1, clipseq(stand, (0, pose(hips=((0, 0, 0), (0, -.8, 0)), chest=(40, 0, 0), head=(34, 0, 0), armR=(-10, 0, 10), armL=(-10, 0, -10))), (.35, pose(hips=((0, 0, 0), (0, -.6, 0)), chest=(30, 0, 0), head=(26, 0, 0))), (.65, pose(chest=(-8, 0, 0), head=(-10, 0, 0), armR=(-60, 0, -50), armL=(-60, 0, 50), crown=((0, 0, 0), (0, .3, 0), 1.1))), (.85, pose(chest=(-4, 0, 0), armR=(-20, 0, -60), armL=(-20, 0, 60), shards=((0, 180, 0), (0, 0, 0), 1.3))), (1, {})))
     return m, g
 
 

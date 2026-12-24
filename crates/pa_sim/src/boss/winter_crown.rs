@@ -2,10 +2,11 @@
 
 use pa_world::RegionId;
 
-use super::{BossDef, BossId, BossPhase};
+use super::{Arena, BossDef, BossId, BossPhase, Combo, Entrance, Step, WeakPoint};
 use crate::enemy::{AttackDef, Behaviour, EnemyDef, EnemyKind, GroundHazard, Pattern};
 use crate::events::Flavour;
 use crate::field::FieldKind;
+use crate::items::ItemId;
 use crate::projectile::ProjectileKind;
 use crate::status::{StatusHit, StatusKind};
 
@@ -24,7 +25,14 @@ pub static DEF: BossDef = BossDef {
     region: RegionId::LastOrchard,
     title: "The Winter Crown",
     body: EnemyKind::WinterCrown,
-    introduction: 3.5,
+    epithet: "The end of autumn",
+    introduction: 6.0,
+    entrance: Entrance {
+        from: 0.5,
+        to: 0.5,
+        drop: 0.0,
+        hint: "Half the orchard is freezing: get to the other half",
+    },
     transition: 2.4,
     phases: &[
         BossPhase {
@@ -32,18 +40,96 @@ pub static DEF: BossDef = BossDef {
             from_health: 1.0,
             moves: &[LANCE, SWEEP, HOARFROST, WOLVES],
             extra_moves: &[POUNCE],
+            plan: &[
+                Combo {
+                    steps: &[
+                        Step::Do(SWEEP),
+                        Step::Do(SWEEP),
+                        Step::Do(LANCE),
+                        Step::Open(2.0),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(LANCE), Step::Do(POUNCE), Step::Open(2.6)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(HOARFROST), Step::Do(SWEEP), Step::Rest(0.8)],
+                    weight: 0.7,
+                },
+            ],
+            arena: &[Arena::HalfFrost { stay: 14.0 }],
+            line: "It was always going to be winter.",
+            hint: "Keep to the half that is not frozen",
         },
         BossPhase {
             name: "Hard frost",
             from_health: 0.75,
             moves: &[LANCE, SWEEP, HOARFROST, BLIZZARD, POUNCE, WOLVES],
             extra_moves: &[GLACIER],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(POUNCE), Step::Open(2.6)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(BLIZZARD), Step::Open(2.8)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(WOLVES), Step::Do(LANCE), Step::Rest(1.0)],
+                    weight: 0.5,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(SWEEP),
+                        Step::Do(SWEEP),
+                        Step::Do(POUNCE),
+                        Step::Open(2.6),
+                    ],
+                    weight: 1.0,
+                },
+            ],
+            arena: &[Arena::Advance {
+                to: 0.45,
+                over: 16.0,
+                hold: 8.0,
+            }],
+            line: "The frost is coming in.",
+            hint: "The frost closes in: stay near the middle, and strike after the pounce",
         },
         BossPhase {
             name: "Black ice",
             from_health: 0.5,
             moves: &[SWEEP, BLIZZARD, POUNCE, SHATTER, GLACIER],
             extra_moves: &[APPARITION],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(SHATTER), Step::Open(3.0)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(GLACIER), Step::Do(SHATTER), Step::Open(3.0)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(SWEEP),
+                        Step::Do(SWEEP),
+                        Step::Do(POUNCE),
+                        Step::Open(2.6),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(BLIZZARD), Step::Open(2.8)],
+                    weight: 0.8,
+                },
+            ],
+            arena: &[Arena::Braziers { lit: 2, stay: 13.0 }],
+            line: "Nothing here is warm but what you light.",
+            hint: "Fight by the burning braziers; strike when it has shattered its own ice",
         },
         BossPhase {
             name: "Last leaf",
@@ -52,16 +138,57 @@ pub static DEF: BossDef = BossDef {
                 LANCE, POUNCE, SHATTER, GLACIER, APPARITION, WOLVES, BLIZZARD,
             ],
             extra_moves: &[HOARFROST],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(SHATTER), Step::Do(POUNCE), Step::Open(3.0)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(LANCE),
+                        Step::Do(GLACIER),
+                        Step::Do(SHATTER),
+                        Step::Open(3.0),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(POUNCE), Step::Do(POUNCE), Step::Open(2.8)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(APPARITION), Step::Do(LANCE), Step::Rest(1.0)],
+                    weight: 0.4,
+                },
+            ],
+            arena: &[
+                Arena::Braziers { lit: 1, stay: 11.0 },
+                Arena::Icicles {
+                    every: 6.0,
+                    count: 5,
+                },
+            ],
+            line: "One leaf is left on the tree.",
+            hint: "A last stand: one brazier burns at a time, and icicles fall",
         },
     ],
-    coins: 80,
+    weak_point: WeakPoint {
+        name: "the last leaf under the ice",
+        height: 0.6,
+        hint: "The ice is cracked and the last leaf shows: strike it",
+    },
+    unravel: 5.0,
+    farewell: "The ice is letting go of the leaf",
+    trophy: ItemId(404),
+    par: 160.0,
+    coins: 120,
 };
 
 pub static BODY: EnemyDef = EnemyDef {
     kind: EnemyKind::WinterCrown,
     name: "The Winter Crown",
     description: "Winter given a shape: a crown of black ice on a body of drifting snow. Where it walks the grass goes white, and the last leaves fall in reverse.",
-    health: 3400.0,
+    health: 3060.0,
     damage: 20.0,
     speed: 4.4,
     turn: 2.8,
@@ -150,7 +277,7 @@ pub static BODY: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Black ice pounce",
-            range: (8.0, 30.0),
+            range: (8.0, 23.0),
             anticipation: 1.1,
             commit: 0.35,
             release: 1.0,
@@ -176,7 +303,7 @@ pub static BODY: EnemyDef = EnemyDef {
             pattern: Pattern::Slam {
                 radius: 3.5,
                 ahead: 0.0,
-                ring: Some((6.0, 20.0)),
+                ring: Some((14.0, 22.0)),
             },
             damage: 1.3,
             flavour: Flavour::Frost,

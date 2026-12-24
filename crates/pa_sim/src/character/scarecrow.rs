@@ -3,8 +3,8 @@
 use glam::Vec3;
 
 use super::{
-    Cast, CharacterDef, CharacterId, Kit, ResourceDef, Skill, SkillDef, Unlock, WeaponDef, in_cone,
-    transform,
+    Cast, CharacterDef, CharacterId, Kit, PassiveDef, ResourceDef, Skill, SkillDef, Unlock,
+    WeaponDef, in_cone, transform,
 };
 use crate::ally::{Ally, AllyKind};
 use crate::chain::{ProcChain, Source};
@@ -27,8 +27,6 @@ const CROW_SPEED: f32 = 34.0;
 const MURDER_CROWS: u32 = 6;
 const EFFIGY_SECONDS: f32 = 10.0;
 const TERROR_SECONDS: f32 = 10.0;
-/// Crows loosed inside terror strike this much harder.
-const TERROR_BOOST: f32 = 1.4;
 /// Frightened foes within this distance count toward Unsettling Presence, up to the cap.
 const PRESENCE_RANGE: f32 = 12.0;
 const PRESENCE_CAP: f32 = 5.0;
@@ -43,10 +41,11 @@ pub static DEF: CharacterDef = CharacterDef {
     id: CharacterId::Scarecrow,
     name: "The Scarecrow",
     description: "Hooked tools and a murder of crows. Foes scatter from it, and the ground it frightens grows dangerous.",
-    passive: (
-        "Unsettling Presence",
-        "Frightened foes nearby make the Scarecrow hit harder, a little for each, up to five.",
-    ),
+    passive: PassiveDef {
+        name: "Unsettling Presence",
+        sentence: "Each frightened enemy nearby makes you hit harder.",
+        numbers: "+8% damage each, up to five.",
+    },
     health: 85.0,
     damage: 12.0,
     armour: 0.0,
@@ -68,10 +67,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     primary: SkillDef {
         name: "Spectral Crows",
-        description: "Launches a homing crow every fifth of a second for 180% damage. Each crow frightens what it strikes.",
+        sentence: "Send a crow that hunts an enemy down and frightens it.",
+        numbers: "180% damage.",
         anticipation: 0.045,
         release: 0.045,
-        recovery: 0.09,
+        recovery: 0.074,
         cooldown: 0.0,
         charges: 1,
         cost: 0.0,
@@ -80,10 +80,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     secondary: SkillDef {
         name: "Hooked Reap",
-        description: "A close hook for 300% damage that drags the foe in and frightens it. Recharges in a second.",
+        sentence: "Hook everyone in front of you, drag them in and pin them.",
+        numbers: "300% damage, pinned for a second. Gives 5 Dread.",
         anticipation: 0.1,
         release: 0.06,
-        recovery: 0.2,
+        recovery: 0.164,
         cooldown: 1.0,
         charges: 1,
         cost: 0.0,
@@ -93,11 +94,12 @@ pub static DEF: CharacterDef = CharacterDef {
     abilities: [
         SkillDef {
             name: "Murder",
-            description: "Releases a flock of six homing crows, each for 180% damage.",
+            sentence: "Release six crows that hunt down whatever is near.",
+            numbers: "180% damage each.",
             anticipation: 0.2,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 8.0,
+            cooldown: 6.4,
             charges: 1,
             cost: 25.0,
             ammo: 0,
@@ -105,11 +107,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Effigy",
-            description: "A straw effigy stands for 10 seconds, drawing foes in and soaking up their blows.",
+            sentence: "Plant a straw man that enemies attack instead of you.",
+            numbers: "10 seconds or 150 health.",
             anticipation: 0.2,
             release: 0.1,
             recovery: 0.25,
-            cooldown: 20.0,
+            cooldown: 16.0,
             charges: 1,
             cost: 30.0,
             ammo: 0,
@@ -117,11 +120,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Scatter",
-            description: "Disperses into crows for 0.4 seconds, out of reach, and reforms in a burst of fear where it lands.",
+            sentence: "Turn into crows, fly ahead and land in a burst of fear.",
+            numbers: "80% damage. Nothing can hurt the crows.",
             anticipation: 0.0,
             release: 0.05,
             recovery: 0.05,
-            cooldown: 6.0,
+            cooldown: 4.8,
             charges: 1,
             cost: 0.0,
             ammo: 0,
@@ -129,11 +133,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Terror of the Fields",
-            description: "For 10 seconds the ground around becomes a fear: foes flee within it, and crows loosed inside strike harder.",
+            sentence: "Fill the ground around you with terror that makes enemies flee.",
+            numbers: "10 seconds, 9 metres, 100% damage twice a second.",
             anticipation: 0.25,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 40.0,
+            cooldown: 32.0,
             charges: 1,
             cost: 50.0,
             ammo: 0,
@@ -217,7 +222,7 @@ impl Kit for Scarecrow {
     }
 }
 
-/// A crow of the player's from the eye, on the given velocity. Stronger while the player stands in terror.
+/// A crow of the player's from the eye, on the given velocity.
 fn crow(sim: &Sim, cast: &Cast, vel: Vec3, coefficient: f32) -> Projectile {
     let mut c = Projectile::new(
         ProjectileKind::Crow,
@@ -226,7 +231,7 @@ fn crow(sim: &Sim, cast: &Cast, vel: Vec3, coefficient: f32) -> Projectile {
         vel,
         cast.source,
     );
-    c.damage = sim.player_damage(coefficient) * cast.power * terror_boost(sim);
+    c.damage = sim.player_damage(coefficient) * cast.power;
     c.homing = 4.0;
     c.can_crit = true;
     c.knockback = 1.0;
@@ -234,16 +239,6 @@ fn crow(sim: &Sim, cast: &Cast, vel: Vec3, coefficient: f32) -> Projectile {
     c.chain = cast.chain;
     c.status = Some(StatusHit::new(StatusKind::Fear, 1.0, 1.0));
     c
-}
-
-fn terror_boost(sim: &Sim) -> f32 {
-    let me = sim.state.player.pos;
-    let within = sim
-        .state
-        .fields
-        .iter()
-        .any(|(_, f)| f.kind == FieldKind::Terror && f.contains(me, 0.0));
-    if within { TERROR_BOOST } else { 1.0 }
 }
 
 /// Crows in a ring, climbing a little, all homing on whatever is near.
@@ -277,7 +272,7 @@ fn effigy(sim: &mut Sim, cast: &Cast) {
     sim.spawn_ally(effigy, cast.chain);
 }
 
-/// A close hook: it drags what it catches in toward the player and frightens it.
+/// A close hook: it drags what it catches in toward the player and holds it there.
 fn hook(sim: &mut Sim, cast: &Cast) {
     let p = &sim.state.player;
     let (origin, dir) = (p.pos + Vec3::Y, forward(p.yaw));
@@ -305,7 +300,7 @@ fn hook(sim: &mut Sim, cast: &Cast) {
                 chain: cast.chain,
                 can_crit: true,
                 knockback: drag,
-                status: Some(StatusHit::new(StatusKind::Fear, 1.2, 1.0)),
+                status: Some(StatusHit::new(StatusKind::Root, 1.0, 1.0)),
                 origin,
             },
         );
@@ -329,7 +324,7 @@ fn terror(sim: &mut Sim, cast: &Cast) {
     );
     f.follow = Follow::Player;
     f.pulse = ticks(0.5);
-    f.damage = sim.player_damage(0.5) * cast.power;
+    f.damage = sim.player_damage(1.0) * cast.power;
     f.status = Some(StatusHit::new(StatusKind::Fear, 0.8, 1.0));
     f.chain = cast.chain.with(0.3);
     sim.spawn_field(f);

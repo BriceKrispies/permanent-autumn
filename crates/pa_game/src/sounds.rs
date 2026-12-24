@@ -15,7 +15,7 @@ use pa_sim::pickup::PickupKind;
 use pa_sim::player::DashStyle;
 use pa_sim::projectile::ProjectileKind;
 use pa_sim::status::StatusKind;
-use pa_sim::{CharacterId, EntityId, SimEvent, Skill};
+use pa_sim::{BossId, CharacterId, EntityId, SimEvent, Skill};
 use pa_world::{Level, RegionId, SiteKind, Surface};
 use std::collections::HashMap;
 use std::path::Path;
@@ -46,6 +46,8 @@ pub struct Sounds {
     place: Place,
     strides: HashMap<EntityId, (Vec3, f32)>,
     charging: Option<f32>,
+    /// A finisher ran at the last tick.
+    finisher: bool,
     working: Option<Vec3>,
     /// How much fighting there is, 0 to 1, slow to fall.
     heat: f32,
@@ -148,6 +150,7 @@ impl Sounds {
             place: Place::default(),
             strides: HashMap::new(),
             charging: None,
+            finisher: false,
             working: None,
             heat: 0.0,
             next_chance: 2.0,
@@ -195,6 +198,10 @@ impl Sounds {
         let events = &s.sim.events;
         for e in events {
             self.event(e, s);
+        }
+        let running = s.sim.state.player.empowered > 0;
+        if std::mem::replace(&mut self.finisher, running) && !running {
+            self.audio.play("transform", None, 0.6, 0.7);
         }
         let ears = s.sim.state.player.eye();
         let mut seen = 0;
@@ -315,6 +322,27 @@ impl Sounds {
                 self.at("block", *pos, 1.0);
             }
             SimEvent::WeakPointHit { pos, .. } => self.at("weak_point", *pos, 1.0),
+            // Each step up the chain rings a little higher; a tier is a fifth and an octave together.
+            SimEvent::ChainGrew { value, feat, .. } => {
+                let pitch = 1.0 + 0.04 * (*value).min(24) as f32;
+                self.audio.play("coin", None, 0.45, pitch);
+                if feat.is_some() {
+                    self.audio.play("item_trigger", None, 0.6, pitch * 0.9);
+                }
+            }
+            SimEvent::ChainTier { tier } => {
+                let base = 0.85 + 0.07 * *tier as usize as f32;
+                for (cue, ratio) in [
+                    ("item_rare", 1.0),
+                    ("item_uncommon", 1.5),
+                    ("item_common", 2.0),
+                ] {
+                    self.audio.play(cue, None, 0.5, base * ratio);
+                }
+            }
+            SimEvent::ChainEnded { coins, .. } if *coins > 0 => {
+                self.audio.play("coins", None, 0.5, 0.9);
+            }
             SimEvent::EnemyHurt {
                 pos,
                 critical,
@@ -380,8 +408,23 @@ impl Sounds {
                 }
             }
             SimEvent::FieldSpawned { kind, pos, .. } => {
-                if !matches!(kind, FieldKind::ShockRing | FieldKind::WildBloom) {
-                    self.at("field_open", *pos, 0.8);
+                match kind {
+                    FieldKind::ShockRing
+                    | FieldKind::WildBloom
+                    | FieldKind::Germination
+                    | FieldKind::HarvestMoon => {}
+                    // One sound for each kind of trouble the arena makes, and quiet ones: there are many.
+                    FieldKind::ScythedRow | FieldKind::BurningRow => {
+                        self.at("swing_scythe", *pos, 0.35)
+                    }
+                    FieldKind::DanceTile => self.at("light_step", *pos, 0.4),
+                    FieldKind::RocketMark => self.at("shot_seed", *pos, 0.5),
+                    FieldKind::LightPool | FieldKind::BrazierGlow => self.at("shrine", *pos, 0.7),
+                    FieldKind::RimeIce | FieldKind::IcicleMark => {
+                        self.at("status_frost", *pos, 0.4)
+                    }
+                    k if k.of_arena() => self.at("leaves_gust", *pos, 0.4),
+                    _ => self.at("field_open", *pos, 0.8),
                 }
             }
             SimEvent::PlayerHurt {
@@ -454,6 +497,11 @@ impl Sounds {
                 self.own("merchant", 1.0);
             }
             SimEvent::SecretFound { .. } => self.own("secret", 1.0),
+            SimEvent::SeedFound { .. } => self.own("item_common", 1.0),
+            SimEvent::HeirloomPlanted { pos, .. } => self.at("shrine", *pos, 0.9),
+            SimEvent::HeirloomHarvested { pos, .. } => self.at("chest", *pos, 1.0),
+            SimEvent::CaskBanked { .. } | SimEvent::CaskPaid { .. } => self.own("lever", 0.8),
+            SimEvent::GraveFound { pos, .. } => self.at("secret", *pos, 1.0),
             SimEvent::PropBroken { pos, .. } => self.at("breakable", *pos, 1.0),
             SimEvent::ChallengeStarted { .. } => self.own("boss_phase", 0.5),
             SimEvent::ChallengeEnded { won, .. } => {
@@ -468,7 +516,34 @@ impl Sounds {
                 self.own("objective_done", 1.0);
             }
             SimEvent::ObjectiveCompleted => self.own("great_bell", 0.8),
-            SimEvent::BossStarted { pos, .. } => self.at("boss_roar", *pos, 1.0),
+            SimEvent::BossStarted { boss, pos, .. } => match boss {
+                BossId::HarvestWarden => {
+                    self.at("branch_creak", *pos, 1.0);
+                    self.at("boss_roar", *pos, 0.9);
+                }
+                BossId::FestivalKing => {
+                    self.own("great_bell", 0.7);
+                    self.at("boss_roar", *pos, 0.6);
+                }
+                // The forest holds its breath.
+                BossId::HollowStag => self.at("terror", *pos, 0.8),
+                BossId::KeeperOfSeasons => {
+                    self.at("lever", *pos, 1.0);
+                    self.own("bell_far", 1.0);
+                }
+                BossId::WinterCrown => {
+                    self.own("ice_far", 1.0);
+                    self.at("boss_roar", *pos, 0.8);
+                }
+            },
+            SimEvent::BossOpened { pos, broken, .. } => {
+                self.at("weak_point", *pos, if *broken { 1.2 } else { 0.7 });
+            }
+            SimEvent::BossUnravels { pos, .. } => {
+                self.at("boss_die", *pos, 1.0);
+                self.at("leaves_gust", *pos, 1.0);
+            }
+            SimEvent::FogBegan { .. } => self.own("leaves_gust", 0.7),
             SimEvent::BossPhase { pos, .. } => self.at("boss_phase", *pos, 1.0),
             SimEvent::BossDefeated { .. } => self.own("great_bell", 1.0),
             SimEvent::ArenaSealed { center, .. } => self.at("arena_seal", *center, 1.0),
@@ -656,7 +731,9 @@ impl Sounds {
             .iter()
             .filter_map(|(id, f)| {
                 let cue = match f.kind {
-                    FieldKind::FlamePatch => "fire_burning",
+                    FieldKind::FlamePatch | FieldKind::BurningRow | FieldKind::BrazierGlow => {
+                        "fire_burning"
+                    }
                     FieldKind::Vortex | FieldKind::ThresherStorm | FieldKind::Gather => "vortex",
                     FieldKind::PoisonCloud | FieldKind::SporeCloud | FieldKind::RotPuddle => {
                         "bubbling"

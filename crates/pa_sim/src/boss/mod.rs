@@ -1,4 +1,4 @@
-//! Boss fights: an enemy body whose move list changes with its health, and an arena that closes around it.
+//! Boss fights: an enemy body that follows a script, in an arena that closes around it and has rules of its own.
 
 pub(crate) mod festival_king;
 pub(crate) mod harvest_warden;
@@ -6,21 +6,29 @@ pub(crate) mod hollow_stag;
 pub(crate) mod keeper_of_seasons;
 pub(crate) mod winter_crown;
 
+mod arena;
+mod script;
+
 use glam::Vec3;
 use pa_world::RegionId;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Action, ActionKind, Phase};
+use crate::chain::ProcChain;
 use crate::collide::Body;
 use crate::enemy::{Arrival, EnemyKind};
 use crate::events::SimEvent;
 use crate::ids::EntityId;
-use crate::math::{flat, ticks};
+use crate::items::ItemId;
+use crate::math::{flat, forward, yaw_of};
 use crate::pickup::PickupKind;
 use crate::player::{PLAYER_HEIGHT, PLAYER_RADIUS, PLAYER_STEP};
 use crate::sim::Sim;
 use crate::sites::ChoiceOrigin;
 use crate::state::RunPhase;
+
+pub use arena::{Arena, LANE_WARNING, Lanes, Season};
+pub(crate) use script::Scripted;
+pub use script::{BROKEN, Combo, EXPOSED, Entrance, Script, Step, WeakPoint};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BossId {
@@ -39,6 +47,13 @@ pub struct BossPhase {
     pub moves: &'static [u8],
     /// Moves added on difficulties that ask for more.
     pub extra_moves: &'static [u8],
+    /// Sequences of moves; in between it picks one of `moves` by itself.
+    pub plan: &'static [Combo],
+    pub arena: &'static [Arena],
+    /// Said as the phase begins.
+    pub line: &'static str,
+    /// What the player is told to do in it.
+    pub hint: &'static str,
 }
 
 pub struct BossDef {
@@ -46,10 +61,21 @@ pub struct BossDef {
     pub region: RegionId,
     pub title: &'static str,
     pub body: EnemyKind,
-    /// Seconds of rising before the fight begins.
+    pub epithet: &'static str,
+    /// Seconds of its entrance.
     pub introduction: f32,
+    pub entrance: Entrance,
+    /// Seconds at the beginning of a phase in which nothing can harm it.
     pub transition: f32,
     pub phases: &'static [BossPhase],
+    pub weak_point: WeakPoint,
+    /// Seconds it takes to come apart, and what is said meanwhile.
+    pub unravel: f32,
+    pub farewell: &'static str,
+    /// Kept by whoever beats it. Nothing else gives it.
+    pub trophy: ItemId,
+    /// Seconds within which beating it earns a second gift.
+    pub par: f32,
     pub coins: u32,
 }
 
@@ -94,7 +120,11 @@ pub struct BossFight {
     pub radius: f32,
     /// Closed as soon as the player is inside.
     pub sealed: bool,
+    pub script: Script,
 }
+
+/// Pieces the coins of a boss fall in.
+const SHOWER: u32 = 12;
 
 impl Sim {
     /// Brings up the region's boss in its arena.
@@ -112,9 +142,10 @@ impl Sim {
                 (0..self.state.enemies.slot_count()).find_map(|i| self.state.enemies.id_at(i))?;
             self.state.enemies.remove(id);
         }
+        let (from, to) = self.entrance_way(radius, &def.entrance, center);
         let id = self.spawn_enemy(
             def.body,
-            center,
+            from,
             Arrival {
                 rise: def.introduction,
                 ..Arrival::default()
@@ -127,12 +158,13 @@ impl Sim {
             center,
             radius,
             sealed: false,
+            script: Script::new(from, to),
         });
         self.state.phase = RunPhase::Boss;
         self.events.push(SimEvent::BossStarted {
             boss,
             id,
-            pos: center,
+            pos: from,
         });
         Some(id)
     }
@@ -149,61 +181,51 @@ impl Sim {
         Some(phase.moves.iter().chain(extra).fold(0, |m, i| m | 1 << i))
     }
 
-    /// Enters the next phase when health calls for it. Returns whether the boss is busy with that.
-    pub(crate) fn step_boss(&mut self, id: EntityId) -> bool {
-        let Some(mut fight) = self.state.boss.filter(|b| b.enemy == id) else {
-            return false;
-        };
-        let def = fight.boss.def();
-        let Some(e) = self.state.enemies.get_mut(id) else {
-            return false;
-        };
-        let next = fight.phase as usize + 1;
-        if def
-            .phases
-            .get(next)
-            .is_none_or(|p| e.health > e.max_health * p.from_health)
-        {
-            return false;
-        }
-        e.action = Action::start(
-            ActionKind::Transform,
-            Phase::Anticipation,
-            ticks(def.transition),
-        );
-        e.cooldowns = Default::default();
-        e.vel = Vec3::ZERO;
-        let pos = e.pos;
-        fight.phase = next as u8;
-        self.state.boss = Some(fight);
-        self.events.push(SimEvent::BossPhase {
-            boss: fight.boss,
-            phase: fight.phase,
-            pos,
-        });
-        true
-    }
-
     pub(crate) fn boss_defeated(&mut self, id: EntityId, pos: Vec3) {
         let Some(fight) = self.state.boss.filter(|b| b.enemy == id) else {
             return;
         };
+        let def = fight.boss.def();
         self.state.boss = None;
         self.state.phase = RunPhase::BossDefeated;
         self.state.stats.bosses += 1;
+        self.gain_seed();
         self.events.push(SimEvent::BossDefeated {
             boss: fight.boss,
             pos,
         });
-        // What it called up falls with it.
-        for (o, e) in self.state.enemies.iter_mut() {
-            if o != id {
-                e.health = 0.0;
+        // A shower of coins, thrown toward the player and to both sides.
+        let coins = (def.coins as f32 * self.state.price_scale) as u32;
+        let toward = yaw_of(flat(self.state.player.pos - pos));
+        for i in 0..SHOWER {
+            let share = coins / SHOWER + (i < coins % SHOWER) as u32;
+            if share > 0 {
+                let way = forward(toward + (i as f32 / (SHOWER - 1) as f32 - 0.5) * 2.4);
+                self.drop_pickup(PickupKind::Coins(share), pos + way * 2.0 + Vec3::Y);
             }
         }
-        let coins = fight.boss.def().coins as f32 * self.state.price_scale;
-        self.drop_pickup(PickupKind::Coins(coins as u32), pos + Vec3::Y);
+        let p = &mut self.state.player;
+        let gained = p.max_health() - p.health;
+        if gained > 0.0 {
+            p.health += gained;
+            self.events.push(SimEvent::PlayerHealed {
+                amount: gained,
+                excess: 0.0,
+                source: crate::chain::Source::World,
+            });
+        }
+        self.gain_item(def.trophy, 1, ProcChain::root(1.0));
+        let (unhurt, swift) = (fight.script.unhurt, fight.swift());
+        self.events.push(SimEvent::BossRewarded {
+            boss: fight.boss,
+            trophy: def.trophy,
+            unhurt,
+            swift,
+        });
         self.offer_items(ChoiceOrigin::Boss, pos);
+        if unhurt || swift {
+            self.offer_items(ChoiceOrigin::Boss, pos);
+        }
         self.open_exit();
     }
 

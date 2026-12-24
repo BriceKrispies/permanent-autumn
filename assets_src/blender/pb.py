@@ -85,7 +85,10 @@ class Mesh:
         r = rng(int(abs(at[0] * 971 + at[1] * 577 + at[2] * 313 + seed * 77)) % 2 ** 31); off = r.random(2) * 3
         for i in range(len(t.U)):
             if long != 1:
-                p, n = t.P[i], np.abs(t.N[i]); o = [a for a in range(3) if a != long]; t.U[i] = np.stack([np.where(n[:, o[0]] > n[:, o[1]], p[:, o[1]], p[:, o[0]]), p[:, long]], 1)
+                p, n = t.P[i], np.abs(t.N[i]); o = [a for a in range(3) if a != long]; side = np.stack([np.where(n[:, o[0]] > n[:, o[1]], p[:, o[1]], p[:, o[0]]), p[:, long]], 1)
+                # End caps and the bevels round them face along the long axis: grain has no direction there, so they keep the box projection in
+                # world metres (a constant V would smear them into stripes).
+                t.U[i] = np.where((np.argmax(n, 1) == long)[:, None], t.U[i], side)
             t.U[i] = t.U[i] + off
         self.merge(t, np.asarray(rot), at); return self
 

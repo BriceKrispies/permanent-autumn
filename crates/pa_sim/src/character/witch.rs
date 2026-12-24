@@ -3,14 +3,15 @@
 use glam::Vec3;
 
 use super::{
-    Cast, CharacterDef, CharacterId, Kit, ResourceDef, Skill, SkillDef, Unlock, WeaponDef,
-    transform,
+    Cast, CharacterDef, CharacterId, Kit, PassiveDef, ResourceDef, Skill, SkillDef, Unlock,
+    WeaponDef, ground_at, transform,
 };
+use crate::TICK_HZ;
 use crate::chain::{ProcChain, Source};
 use crate::combat::Blast;
 use crate::events::{Flavour, Side};
 use crate::field::{Field, FieldKind, Follow};
-use crate::math::{flat, forward, rotate_y, ticks};
+use crate::math::{flat_distance, forward, rotate_y, ticks};
 use crate::projectile::{Burst, Projectile, ProjectileKind};
 use crate::sim::Sim;
 use crate::stats::{Stat, StatOp};
@@ -25,10 +26,11 @@ pub static DEF: CharacterDef = CharacterDef {
     id: CharacterId::OrchardWitch,
     name: "The Orchard Witch",
     description: "Sows seeds that stay where they land, then makes the whole field go off at once.",
-    passive: (
-        "Fertile Ground",
-        "Defeated enemies leave fertile patches. Plants grown there are half again as strong.",
-    ),
+    passive: PassiveDef {
+        name: "Fertile Ground",
+        sentence: "Defeated enemies leave fertile ground where your plants burst harder.",
+        numbers: "Half again as strong, for 12 seconds.",
+    },
     health: 100.0,
     damage: 12.0,
     armour: 0.0,
@@ -50,10 +52,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     primary: SkillDef {
         name: "Seed Volley",
-        description: "Fire seeds for 90% damage. They stay planted where they land.",
+        sentence: "Shoot a seed that stays planted where it lands.",
+        numbers: "90% damage on a hit. A seed waits for 12 seconds.",
         anticipation: 0.034,
         release: 0.034,
-        recovery: 0.07,
+        recovery: 0.057,
         cooldown: 0.0,
         charges: 1,
         cost: 0.0,
@@ -62,10 +65,11 @@ pub static DEF: CharacterDef = CharacterDef {
     },
     secondary: SkillDef {
         name: "Germinate",
-        description: "Every planted seed detonates for 130% damage. Sap makes the bursts larger and stronger.",
+        sentence: "Send out a wave that bursts every seed you have planted.",
+        numbers: "130% damage each. Every burst drinks 4 Sap to be larger and 40% stronger.",
         anticipation: 0.1,
         release: 0.05,
-        recovery: 0.2,
+        recovery: 0.164,
         cooldown: 0.8,
         charges: 1,
         cost: 0.0,
@@ -75,11 +79,12 @@ pub static DEF: CharacterDef = CharacterDef {
     abilities: [
         SkillDef {
             name: "Wild Bloom",
-            description: "Five flowers grow in an area and burst for 200% damage each.",
+            sentence: "Grow five flowers where you aim; they swell and burst.",
+            numbers: "200% damage each.",
             anticipation: 0.12,
             release: 0.05,
             recovery: 0.2,
-            cooldown: 7.0,
+            cooldown: 5.6,
             charges: 1,
             cost: 20.0,
             ammo: 0,
@@ -87,11 +92,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Thorn Ring",
-            description: "For 6 seconds a ring of thorns cuts enemies, stops their projectiles and grants 40 armour.",
+            sentence: "Raise a ring of thorns that holds back enemies and their shots.",
+            numbers: "6 seconds. 60% damage four times a second, and 20 armour for you.",
             anticipation: 0.08,
             release: 0.05,
             recovery: 0.15,
-            cooldown: 14.0,
+            cooldown: 11.2,
             charges: 1,
             cost: 15.0,
             ammo: 0,
@@ -99,11 +105,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Rootstep",
-            description: "Travel through the ground, unharmed, and emerge in a burst of roots for 160% damage.",
+            sentence: "Dive underground and burst out ahead in a blast of roots.",
+            numbers: "160% damage. Nothing can hurt you below.",
             anticipation: 0.0,
             release: 0.05,
             recovery: 0.05,
-            cooldown: 5.0,
+            cooldown: 4.0,
             charges: 1,
             cost: 0.0,
             ammo: 0,
@@ -111,11 +118,12 @@ pub static DEF: CharacterDef = CharacterDef {
         },
         SkillDef {
             name: "Harvest Moon",
-            description: "For 9 seconds planted seeds multiply, bursting plants scatter new seeds and Sap flows freely.",
+            sentence: "Raise a great moon that rains bursting seeds around you.",
+            numbers: "9 seconds, 6 seeds a beat, 130% damage each. Your own seeds inside the ring burst along.",
             anticipation: 0.25,
             release: 0.1,
             recovery: 0.2,
-            cooldown: 45.0,
+            cooldown: 36.0,
             charges: 1,
             cost: 0.0,
             ammo: 0,
@@ -128,10 +136,20 @@ pub static DEF: CharacterDef = CharacterDef {
 };
 
 const SAP_PER_SEED: f32 = 4.0;
-/// Plants made by plants stop after this many generations.
-const MAX_GENERATION: u8 = 2;
-/// Seeds that multiply per beat of the moon, oldest first.
-const MOON_SEEDS: usize = 8;
+/// How far the wave of Germinate runs in a tick, and for how long. Seeds further off burst as it dies away.
+const WAVE_STEP: f32 = 1.0;
+const WAVE_TICKS: u32 = 24;
+const THORN_SECONDS: f32 = 6.0;
+const MOON_SECONDS: f32 = 9.0;
+const MOON_RADIUS: f32 = 10.0;
+/// Ticks between two beats of the moon. On each, what has been planted bursts and new seeds fall; they land well
+/// before the next.
+const MOON_BEAT: u32 = 45;
+/// Seeds a beat, and how many of them fall on enemies inside the ring.
+const MOON_SEEDS: usize = 6;
+const MOON_AIMED: usize = 3;
+const MOON_HEIGHT: f32 = 13.0;
+const MOON_FALL: f32 = 30.0;
 
 struct Witch;
 
@@ -143,20 +161,21 @@ impl Kit for Witch {
             BLOOM => wild_bloom(sim, cast),
             RING => thorn_ring(sim, cast),
             ROOTSTEP => sim.begin_dash(28.0, 0.27, true),
-            MOON => transform(sim, MOON, 9.0),
+            MOON => harvest_moon(sim, cast),
             Skill::Ability(_) => {}
         }
     }
 
     fn tick(&self, sim: &mut Sim) {
         let moon = sim.state.player.empowered;
-        if moon == 0 {
-            return;
+        let beat = moon > 0 && moon.is_multiple_of(MOON_BEAT);
+        // The last tick bursts what the last beat sowed, so that nothing is left when the moon is gone.
+        if beat || moon == 1 {
+            let reach = moon_radius(sim);
+            set_off(sim, reach, Source::Skill(MOON), |_| {});
         }
-        let max = sim.state.player.stats.get(Stat::ResourceMax);
-        sim.state.player.resource = (sim.state.player.resource + 0.5).min(max);
-        if moon.is_multiple_of(45) {
-            multiply_seeds(sim);
+        if beat {
+            rain_seeds(sim);
         }
     }
 
@@ -199,22 +218,6 @@ impl Kit for Witch {
         f.fertile = true;
         sim.spawn_field(f);
     }
-
-    fn plant_burst(&self, sim: &mut Sim, pos: Vec3, generation: u8) {
-        if sim.state.player.empowered == 0 || generation >= MAX_GENERATION {
-            return;
-        }
-        let turn = sim.state.rng.skill.range(0.0, std::f32::consts::TAU);
-        for i in 0..2 {
-            let out = forward(turn + i as f32 * std::f32::consts::PI);
-            let mut p = seed(sim, pos + Vec3::Y * 0.4, out * 4.0 + Vec3::Y * 7.0, 0.7);
-            p.source = Source::Skill(MOON);
-            p.gravity = 20.0;
-            p.generation = generation + 1;
-            p.chain = ProcChain::root(0.5);
-            sim.spawn_projectile(p);
-        }
-    }
 }
 
 fn seed(sim: &Sim, pos: Vec3, vel: Vec3, power: f32) -> Projectile {
@@ -250,8 +253,9 @@ fn fire_seed(sim: &mut Sim, cast: &Cast) {
     sim.spawn_projectile(p);
 }
 
-/// Bursts ripple outward from the caster so that a full field reads as a chain, not one flash.
-fn germinate(sim: &mut Sim, cast: &Cast) {
+/// Lights the fuse of every planted seed within `reach`, nearest first, so that a full field reads as a chain rippling
+/// outward and not as one flash. `feed` may strengthen each burst.
+fn set_off(sim: &mut Sim, reach: f32, source: Source, mut feed: impl FnMut(&mut Burst)) {
     let me = sim.state.player.pos;
     let mut planted: Vec<_> = sim
         .state
@@ -259,24 +263,46 @@ fn germinate(sim: &mut Sim, cast: &Cast) {
         .iter()
         .filter(|(_, p)| p.planted && p.side == Side::Player && p.fuse.is_none())
         .map(|(id, p)| (p.pos.distance(me), id))
+        .filter(|(far, _)| *far <= reach)
         .collect();
     planted.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut spent = 0.0;
-    for (i, (_, id)) in planted.iter().enumerate() {
-        let fed = sim.state.player.resource - spent >= SAP_PER_SEED;
-        if fed {
-            spent += SAP_PER_SEED;
-        }
-        let Some(p) = sim.state.projectiles.get_mut(*id) else {
+    let mut fuse = 0;
+    for (far, id) in planted {
+        let Some(p) = sim.state.projectiles.get_mut(id) else {
             continue;
         };
-        p.fuse = Some((i as u32 * 2).min(24));
-        p.source = cast.source;
+        fuse = ((far / WAVE_STEP) as u32).max(fuse + 1).min(WAVE_TICKS);
+        p.fuse = Some(fuse);
+        p.source = source;
         if let Some(b) = &mut p.burst {
-            b.damage *= cast.power * if fed { 1.4 } else { 1.0 };
-            b.radius *= if fed { 1.25 } else { 1.0 };
+            feed(b);
         }
     }
+}
+
+/// The wave runs out whether or not a seed is planted: it shows what the press does, and what it had to work with.
+fn germinate(sim: &mut Sim, cast: &Cast) {
+    let mut wave = Field::new(
+        FieldKind::Germination,
+        Side::Player,
+        sim.state.player.pos,
+        0.5,
+        WAVE_TICKS as f32 / TICK_HZ as f32,
+        cast.source,
+    );
+    wave.ring = true;
+    wave.growth = WAVE_STEP * TICK_HZ as f32;
+    sim.spawn_field(wave);
+    let sap = sim.state.player.resource;
+    let mut spent = 0.0;
+    set_off(sim, f32::INFINITY, cast.source, |b| {
+        let fed = sap - spent >= SAP_PER_SEED;
+        if fed {
+            spent += SAP_PER_SEED;
+            b.radius *= 1.25;
+        }
+        b.damage *= cast.power * if fed { 1.4 } else { 1.0 };
+    });
     sim.spend_resource(spent);
 }
 
@@ -289,7 +315,6 @@ fn bloom(sim: &Sim, pos: Vec3, delay: f32, power: f32) -> Field {
         delay,
         Source::Skill(BLOOM),
     );
-    f.plant = true;
     f.chain = ProcChain::root(0.8);
     f.burst = Some(Burst {
         radius: 3.2 * sim.state.player.stats.get(Stat::AreaSize),
@@ -322,45 +347,80 @@ fn thorn_ring(sim: &mut Sim, cast: &Cast) {
         Side::Player,
         pos,
         radius,
-        6.0,
+        THORN_SECONDS,
         cast.source,
     );
     f.follow = Follow::Player;
     f.blocks_projectiles = true;
+    // Pushes outward, harder than anything but a boss walks.
+    f.pull = -27.0;
     f.pulse = 15;
-    f.damage = sim.player_damage(0.5) * cast.power * sim.plant_boost(pos);
+    f.damage = sim.player_damage(0.6) * cast.power * sim.plant_boost(pos);
     f.chain = ProcChain::root(0.25);
     sim.spawn_field(f);
     sim.state.player.add_buff(crate::player::Buff {
         source: cast.source,
         stat: Stat::Armour,
         op: StatOp::Add,
-        amount: 40.0,
-        ticks: ticks(6.0),
+        amount: 20.0,
+        ticks: ticks(THORN_SECONDS),
     });
 }
 
-fn multiply_seeds(sim: &mut Sim) {
-    let mut parents: Vec<Projectile> = sim
+fn moon_radius(sim: &Sim) -> f32 {
+    MOON_RADIUS * sim.state.player.stats.get(Stat::AreaSize)
+}
+
+/// The moon follows the Witch: a ring on the ground shows where its seeds fall. `Kit::tick` keeps its beat, and the
+/// first one comes in the tick of the cast.
+fn harvest_moon(sim: &mut Sim, cast: &Cast) {
+    transform(sim, MOON, MOON_SECONDS);
+    let mut f = Field::new(
+        FieldKind::HarvestMoon,
+        Side::Player,
+        sim.state.player.pos,
+        moon_radius(sim),
+        MOON_SECONDS,
+        cast.source,
+    );
+    f.follow = Follow::Player;
+    sim.spawn_field(f);
+}
+
+/// One beat's seeds: some straight onto the nearest enemies in the ring, the rest anywhere in it.
+fn rain_seeds(sim: &mut Sim) {
+    let me = sim.state.player.pos;
+    let reach = moon_radius(sim);
+    let mut targets: Vec<(f32, Vec3)> = sim
         .state
-        .projectiles
+        .enemies
         .iter()
-        .filter(|(_, p)| p.planted && p.plants && p.fuse.is_none() && p.generation < MAX_GENERATION)
-        .map(|(_, p)| *p)
+        .filter(|(_, e)| e.health > 0.0 && !e.invulnerable())
+        .map(|(_, e)| (flat_distance(e.pos, me), e.pos))
+        .filter(|(far, _)| *far <= reach)
         .collect();
-    parents.sort_by_key(|p| p.serial);
-    for parent in parents.into_iter().take(MOON_SEEDS) {
-        let turn = sim.state.rng.skill.range(0.0, std::f32::consts::TAU);
-        let mut p = parent;
-        p.pos = flat(parent.pos + forward(turn) * 1.6);
-        p.pos.y = sim
+    targets.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for i in 0..MOON_SEEDS {
+        let rng = &mut sim.state.rng.skill;
+        let (turn, far) = (
+            rng.range(0.0, std::f32::consts::TAU),
+            rng.range(0.06, 0.9).sqrt(),
+        );
+        let to = if i < MOON_AIMED && !targets.is_empty() {
+            targets[i % targets.len()].1
+        } else {
+            me + forward(turn) * far * reach
+        };
+        let low = ground_at(sim, to + Vec3::Y) + Vec3::Y * 0.5;
+        // Under a roof or a bough they fall from just below it.
+        let height = sim
             .place
-            .ground(p.pos + Vec3::Y * (parent.pos.y + 0.5), 0.1, 0.5)
-            .y
-            + 0.05;
-        p.stuck = None;
-        p.generation += 1;
+            .raycast(low, Vec3::Y, MOON_HEIGHT)
+            .map_or(MOON_HEIGHT, |hit| (hit.distance - 0.3).max(0.5));
+        let mut p = seed(sim, low + Vec3::Y * height, Vec3::NEG_Y * MOON_FALL, 1.0);
         p.source = Source::Skill(MOON);
+        p.gravity = 0.0;
+        p.chain = ProcChain::root(0.5);
         sim.spawn_projectile(p);
     }
 }

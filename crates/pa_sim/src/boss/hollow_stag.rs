@@ -2,10 +2,11 @@
 
 use pa_world::RegionId;
 
-use super::{BossDef, BossId, BossPhase};
+use super::{Arena, BossDef, BossId, BossPhase, Combo, Entrance, Step, WeakPoint};
 use crate::enemy::{AttackDef, Behaviour, EnemyDef, EnemyKind, GroundHazard, Pattern};
 use crate::events::Flavour;
 use crate::field::FieldKind;
+use crate::items::ItemId;
 use crate::projectile::ProjectileKind;
 use crate::status::{StatusHit, StatusKind};
 
@@ -23,36 +24,132 @@ pub static DEF: BossDef = BossDef {
     region: RegionId::Amberwood,
     title: "The Hollow Stag",
     body: EnemyKind::HollowStag,
-    introduction: 3.0,
-    transition: 2.0,
+    epithet: "What the forest forgot",
+    introduction: 6.0,
+    entrance: Entrance {
+        from: 0.95,
+        to: 0.5,
+        drop: 0.0,
+        hint: "The forest has gone silent: something walks in the fog",
+    },
+    transition: 2.2,
     phases: &[
         BossPhase {
             name: "Browsing",
             from_health: 1.0,
             moves: &[SWEEP, STAMP, SHARDS, CHARGE],
             extra_moves: &[CANOPY],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(CHARGE), Step::Open(2.6)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(SWEEP), Step::Do(STAMP), Step::Open(2.0)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(SHARDS), Step::Do(CHARGE), Step::Open(2.6)],
+                    weight: 1.0,
+                },
+            ],
+            arena: &[Arena::Mist { every: 9.0 }],
+            line: "The fog walks with it.",
+            hint: "Keep out of the drifting mist; strike when it has charged past",
         },
         BossPhase {
             name: "Spore canopy",
             from_health: 0.66,
             moves: &[SWEEP, STAMP, CANOPY, ROOTS, CHARGE],
             extra_moves: &[WHIRL],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(CANOPY), Step::Do(SWEEP), Step::Open(2.2)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(SWEEP),
+                        Step::Do(SWEEP),
+                        Step::Do(STAMP),
+                        Step::Open(2.2),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(ROOTS), Step::Rest(1.2)],
+                    weight: 0.5,
+                },
+                Combo {
+                    steps: &[Step::Do(CHARGE), Step::Open(2.6)],
+                    weight: 1.2,
+                },
+            ],
+            arena: &[Arena::Dark {
+                pools: 3,
+                radius: 5.0,
+                stay: 11.0,
+            }],
+            line: "The light goes out of the wood.",
+            hint: "Stay in the pools of light and watch for its eyes",
         },
         BossPhase {
             name: "Hollow",
             from_health: 0.33,
             moves: &[SWEEP, CANOPY, WHIRL, RING, CHARGE],
             extra_moves: &[SHARDS],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(WHIRL), Step::Open(3.0)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(RING), Step::Do(CHARGE), Step::Open(2.8)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(SWEEP),
+                        Step::Do(SWEEP),
+                        Step::Do(CHARGE),
+                        Step::Open(2.8),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(CANOPY), Step::Do(RING), Step::Open(2.2)],
+                    weight: 0.8,
+                },
+            ],
+            arena: &[
+                Arena::Dark {
+                    pools: 2,
+                    radius: 4.4,
+                    stay: 9.0,
+                },
+                Arena::Mist { every: 13.0 },
+            ],
+            line: "Only its hunger is left.",
+            hint: "Follow the light; strike when its whirl has blown out",
         },
     ],
-    coins: 40,
+    weak_point: WeakPoint {
+        name: "the hollow in its chest",
+        height: 0.6,
+        hint: "Its hollow chest lies open: strike it",
+    },
+    unravel: 5.0,
+    farewell: "The forest is letting go",
+    trophy: ItemId(402),
+    par: 110.0,
+    coins: 60,
 };
 
 pub static BODY: EnemyDef = EnemyDef {
     kind: EnemyKind::HollowStag,
     name: "The Hollow Stag",
     description: "A stag as tall as a barn, with antlers that hold a miniature autumn canopy. Its hollow chest is full of the forest's rot and its spores drift for a long while.",
-    health: 2400.0,
+    health: 2160.0,
     damage: 17.0,
     speed: 5.2,
     turn: 2.4,
@@ -112,7 +209,7 @@ pub static BODY: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Antlered charge",
-            range: (8.0, 30.0),
+            range: (8.0, 23.0),
             anticipation: 1.1,
             commit: 0.35,
             release: 1.0,
@@ -185,17 +282,17 @@ pub static BODY: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Leaf ring",
-            range: (0.0, 20.0),
+            range: (5.0, 24.0),
             anticipation: 1.2,
             commit: 0.4,
             release: 0.3,
             recovery: 1.1,
             cooldown: 9.0,
-            pattern: Pattern::Shoot {
+            pattern: Pattern::Sheaves {
                 kind: ProjectileKind::Petal,
-                count: 12,
-                fan: std::f32::consts::TAU,
-                speed: 7.0,
+                sheaves: 4,
+                each: 4,
+                speed: 20.0,
                 radius: 0.3,
             },
             flavour: Flavour::Nature,

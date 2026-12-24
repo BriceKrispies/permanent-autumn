@@ -26,7 +26,7 @@ pub static DEF: EnemyDef = EnemyDef {
     attacks: &[
         AttackDef {
             name: "Pounce",
-            range: (4.0, 12.0),
+            range: (4.0, 8.5),
             anticipation: 0.6,
             commit: 0.25,
             release: 0.45,

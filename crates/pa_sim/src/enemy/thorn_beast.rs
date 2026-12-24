@@ -10,7 +10,7 @@ use crate::status::{StatusHit, StatusKind};
 pub static DEF: EnemyDef = EnemyDef {
     kind: EnemyKind::ThornBeast,
     name: "Thorn Beast",
-    description: "A boar grown over with brambles. It keeps its distance, fires a fan of thorns, and charges when you step into its line. Sidestep the charge; the thorns fly in a fan.",
+    description: "A boar grown over with brambles. It circles at a distance, fires a fan of thorns and charges, and bites whoever it ends up beside. Sidestep the charge, and do not stay near it.",
     health: 140.0,
     damage: 15.0,
     speed: 5.6,
@@ -22,7 +22,7 @@ pub static DEF: EnemyDef = EnemyDef {
     hover: None,
     behaviours: &[
         Behaviour::Strafe {
-            near: 4.5,
+            near: 6.5,
             far: 9.0,
         },
         Behaviour::Pursue { stop: 2.5 },
@@ -44,12 +44,12 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Thorn charge",
-            range: (6.0, 16.0),
+            range: (6.0, 12.0),
             anticipation: 1.0,
             commit: 0.35,
             release: 0.7,
             recovery: 1.1,
-            cooldown: 3.5,
+            cooldown: 5.0,
             pattern: Pattern::Rush {
                 speed: 16.0,
                 width: 1.0,
@@ -59,12 +59,12 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Thorn volley",
-            range: (4.0, 18.0),
+            range: (5.0, 18.0),
             anticipation: 0.8,
             commit: 0.3,
             release: 0.2,
             recovery: 0.8,
-            cooldown: 5.0,
+            cooldown: 6.5,
             pattern: Pattern::Shoot {
                 kind: ProjectileKind::Thorn,
                 count: 5,

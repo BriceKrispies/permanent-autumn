@@ -81,7 +81,7 @@ impl Sim {
             return;
         }
         let def = e.def();
-        let (pos, center, elite) = (e.pos, e.center(), e.elite);
+        let (pos, center, elite, boss) = (e.pos, e.center(), e.elite, def.boss);
         let brittle = e.statuses.has(StatusKind::Brittle);
         let facing = forward(e.yaw).dot(flat(strike.origin - e.pos).normalize_or_zero());
         let guarded = e.guarding && facing > 0.2;
@@ -106,6 +106,9 @@ impl Sim {
             amount *= 0.25;
             self.events.push(SimEvent::EnemyBlocked { id, pos: center });
         }
+        if boss {
+            amount *= self.exposed_factor(id);
+        }
         let amount = amount.min(DAMAGE_CEILING);
 
         let Some(e) = self.state.enemies.get_mut(id) else {
@@ -120,6 +123,13 @@ impl Sim {
             e.hurt_flash = 8;
         }
         e.vel += strike.knockback / def.mass;
+        if boss && amount > 0.0 {
+            let direct = strike.chain.depth == 0 && strike.chain.coefficient > 0.0;
+            self.boss_struck(id, amount, direct, strike.source, strike.flavour);
+        }
+        let Some(e) = self.state.enemies.get_mut(id) else {
+            return;
+        };
         let killed = e.health <= 0.0;
         let staggered = !killed
             && def.mass <= STAGGER_MASS
@@ -240,7 +250,7 @@ impl Sim {
         }
     }
 
-    fn enemy_killed(&mut self, id: EntityId, flavour: Flavour, ctx: EffectCtx) {
+    pub(crate) fn enemy_killed(&mut self, id: EntityId, flavour: Flavour, ctx: EffectCtx) {
         let Some(e) = self.state.enemies.get(id).copied() else {
             return;
         };
@@ -455,6 +465,7 @@ impl Sim {
         let direction = flat(strike.origin - p.pos).normalize_or_zero();
         let lethal = p.health <= 0.0;
         self.state.stats.damage_taken += amount as f64;
+        self.fight_drew_blood();
         self.events.push(SimEvent::PlayerHurt {
             amount,
             absorbed,

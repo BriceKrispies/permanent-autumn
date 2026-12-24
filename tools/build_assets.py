@@ -8,6 +8,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = os.pat
 BLENDER = os.environ.get("PA_BLENDER") or next(iter(p for p in glob.glob(os.path.expanduser("~/tools/blender-4.5*/blender*")) if os.path.basename(p) in ("blender", "blender.exe")), "blender")
 JOBS = {"bellweather": [["bw_house", "bw_t"], ["bw_ba", "bw_w", "bw_f"], ["bw_be", "bw_br", "bw_bu", "bw_g", "bw_l", "bw_p", "bw_q", "bw_s"]], "last_orchard": [["lo_colossus", "lo_w", "lo_s"], ["lo_f", "lo_root", "lo_l"], ["lo_m", "lo_b", "lo_a", "lo_i"]], "abbey": [["ha_chapel", "ha_library"], ["ha_tower", "ha_a", "ha_bu", "ha_s"], ["ha_br", "ha_o", "ha_d", "ha_g", "ha_m"]], "creatures_beasts": [["winter"], ["animated"], ["frost"]], "arms": [["arms_witch"]], "creatures": [["straw_scarecrow"], ["pumpkin_crawler"]], "buildings": [["windmill"], ["cottage", "well"], ["barn", "bridge", "cart", "signpost"], ["wall", "terrace", "fence", "crate", "barrel", "hay", "mill_"]], "nature": [["tree_red"], ["tree_gold", "tree_orange"], ["tree_hero"], ["tree_scarlet", "conifer", "shrub", "grass", "wheat", "reeds", "flowers", "fern", "rock", "pumpkin", "mushroom", "leafpile", "ivy"]]}
 
+# The lists only share out the work: a last job takes whatever no list names.
+JOBS = {m: jobs + [["-", *(p for j in jobs for p in j)]] for m, jobs in JOBS.items()}
 
 def run(job):
     mod, pre = job; t = time.time(); r = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "3", "--python", os.path.join(SRC, "build.py"), "--", mod, OUT, *pre], capture_output=True, text=True); lines = [l for l in r.stdout.splitlines() if l.startswith("BUILT")]

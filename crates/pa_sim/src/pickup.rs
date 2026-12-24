@@ -85,7 +85,7 @@ impl Sim {
             p.age += 1;
             let to = chest - p.pos;
             let dist = to.length();
-            let settled = p.age > ticks(0.5);
+            let settled = p.age > ticks(0.3);
             if settled
                 && dist
                     < if p.kind_is_item() {
@@ -99,7 +99,7 @@ impl Sim {
                 continue;
             }
             if settled && dist < reach && !p.kind_is_item() {
-                p.pos += to / dist.max(1e-3) * (6.0 + 12.0 * (1.0 - dist / reach)) * DT;
+                p.pos += to / dist.max(1e-3) * (9.0 + 18.0 * (1.0 - dist / reach)) * DT;
             } else {
                 p.vel.y -= GRAVITY * DT;
                 p.pos += p.vel * DT;

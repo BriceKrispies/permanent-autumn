@@ -41,10 +41,15 @@ fn sun_shadow(p: vec3f, n: vec3f) -> f32 {
     return mix(s, 1.0, smoothstep(frame.cascade_far.w * 0.85, frame.cascade_far.w, d));
 }
 
+// Share of a point's colour that the air has replaced.
+fn fog_share(p: vec3f, d: f32) -> f32 {
+    let h = exp(-max(p.y - frame.fog_params.y, 0.0) * frame.fog_params.x);
+    return 1.0 - exp(-max(d - frame.fog_params.z, 0.0) * frame.fog.a * (0.35 + 0.65 * h));
+}
+
 fn aerial(c: vec3f, p: vec3f) -> vec3f {
     let to = p - frame.eye.xyz; let d = length(to); let dir = to / max(d, 1e-4);
-    let h = exp(-max(p.y - frame.fog_params.y, 0.0) * frame.fog_params.x);
-    let f = 1.0 - exp(-max(d - frame.fog_params.z, 0.0) * frame.fog.a * (0.35 + 0.65 * h));
+    let f = fog_share(p, d);
     let glow = pow(max(dot(dir, frame.sun_dir.xyz), 0.0), 5.0) * frame.fog_params.w;
     return mix(c, frame.fog.rgb + frame.sun_color.rgb * glow * 0.4, clamp(f, 0.0, 0.94));
 }
@@ -68,7 +73,11 @@ fn light(albedo: vec3f, n: vec3f, p: vec3f, ao: f32, sh: f32, wrap: f32, brush: 
     return c;
 }
 
-fn aux(n: vec3f, p: vec3f, ink: f32) -> vec4f { return vec4f(n.xz, distance(p, frame.eye.xyz) * sign(n.y + 1e-4), ink); }
+// Ink lies on the thing, not on the air before it: it fades as the thing does.
+fn aux(n: vec3f, p: vec3f, ink: f32) -> vec4f {
+    let d = distance(p, frame.eye.xyz); let clear = 1.0 - fog_share(p, d);
+    return vec4f(n.xz, d * sign(n.y + 1e-4), ink * clear * clear);
+}
 
 fn dissolve(i: VOut) {
     let d = instances[i.inst].tint.a;
@@ -95,6 +104,7 @@ fn dissolve(i: VOut) {
         c += alb * vec3f(0.5, 0.13, 0.07) * smoothstep(0.35, -0.15, abs(dot(n, frame.sun_dir.xyz) - 0.1)) * frame.sun_color.rgb * 0.35 * sh;
     } else if model == 6 { c += alb * frame.ambient_sky.rgb * fres * 0.7; }
     if m.q.x > 0.0 { c = to_linear(i.color.rgb) * m.q.x; }
+    if (u32(inst.extra.w) & 2u) == 2u { c += vec3f(1.0, 0.86, 0.60) * smoothstep(0.30, 0.80, 1.0 - max(dot(n, view_dir), 0.0)) * 0.9; }
     c = mix(c, vec3f(1.0, 0.86, 0.72) * 1.2, inst.extra.z);
     if !fp { c = aerial(c, i.world); }
     var o: FOut; o.color = vec4f(c, 1.0); o.aux = aux(normalize(i.normal), i.world, m.q.z); return o;

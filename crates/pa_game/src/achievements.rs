@@ -43,7 +43,7 @@ fn held(s: Option<&Sim>, f: impl Fn(&pa_sim::player::ItemStack) -> bool, n: usiz
     s.is_some_and(|s| s.state.player.items.iter().filter(|i| f(i)).count() >= n)
 }
 
-pub static DEEDS: [Deed; 30] = [
+pub static DEEDS: [Deed; 32] = [
     deed("first_blood", "First Sheaf", "Defeat an enemy.", |p, s| {
         !p.enemies.is_empty() || s.is_some_and(|s| s.state.stats.kills > 0)
     }),
@@ -217,6 +217,18 @@ pub static DEEDS: [Deed; 30] = [
         "Before the Frost",
         "Complete a run within 40 minutes.",
         |_, s| won(s, |s| s.state.tick < 40 * 3600),
+    ),
+    deed(
+        "chain_wildfire",
+        "Tinder and Flint",
+        "Carry a chain of 30 or more.",
+        |_, s| s.is_some_and(|s| s.state.stats.best_chain >= 30),
+    ),
+    deed(
+        "chain_harvest_moon",
+        "The Hills Alight",
+        "Carry a chain of 55 or more.",
+        |_, s| s.is_some_and(|s| s.state.stats.best_chain >= 55),
     ),
     deed(
         "half_collection",

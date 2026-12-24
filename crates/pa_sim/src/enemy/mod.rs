@@ -209,7 +209,12 @@ impl Enemy {
     }
 
     pub fn invulnerable(&self) -> bool {
-        self.action.kind == ActionKind::Transform
+        match self.action.kind {
+            ActionKind::Transform => true,
+            // Nothing is decided before a boss has made its entrance.
+            ActionKind::Rise => self.def().boss,
+            _ => false,
+        }
     }
 
     /// Interrupts what it is doing unless it is already past the point of no return. Returns whether it worked.
@@ -239,6 +244,19 @@ pub struct Arrival {
     pub challenge: Option<u32>,
 }
 
+/// How much sturdier and fiercer a boss is at a stage, beyond what every enemy gains: the player's items multiply each
+/// other, and a boss alone has to last long enough to show all of its phases.
+fn boss_growth(stage: u32) -> (f32, f32) {
+    let sturdier = match stage {
+        0 => 1.0,
+        1 => 2.6,
+        2 => 3.4,
+        3 => 4.4,
+        s => 5.6 * 1.35f32.powi((s.min(40) - 4) as i32),
+    };
+    (sturdier, 1.0 + 0.12 * stage.min(10) as f32)
+}
+
 impl Sim {
     /// Adds an enemy scaled to the current threat. Returns `None` when the level is full.
     pub fn spawn_enemy(
@@ -251,7 +269,12 @@ impl Sim {
         let elite = arrival.elite.map(EliteKind::def);
         let threat = self.threat();
         let difficulty = self.difficulty();
-        let bulk = elite.map_or(1.0, |e| e.health);
+        let (sturdier, fiercer) = if def.boss {
+            boss_growth(self.state.stage)
+        } else {
+            (1.0, 1.0)
+        };
+        let bulk = elite.map_or(1.0, |e| e.health) * sturdier;
         let max_health = def.health * bulk * difficulty.enemy_health * threat;
         let shield = max_health * elite.map_or(0.0, |e| e.shield);
         let ground = self.place.ground(pos + Vec3::Y * 0.5, def.radius, 0.5).y;
@@ -285,12 +308,15 @@ impl Sim {
             aim: pos,
             target: None,
             awake: false,
-            damage: def.damage * elite.map_or(1.0, |e| e.damage) * (1.0 + 0.35 * (threat - 1.0)),
+            damage: def.damage
+                * fiercer
+                * elite.map_or(1.0, |e| e.damage)
+                * (1.0 + 0.35 * (threat - 1.0)),
             charge: Vec3::ZERO,
             struck: false,
             rewards: arrival.rewards,
             // A moment to be seen before the first attack.
-            cooldown: ticks(0.6),
+            cooldown: ticks(0.45),
             cooldowns: [0; MAX_ATTACKS],
             used_at: [0; MAX_ATTACKS],
             poise: 0,

@@ -2,6 +2,7 @@
 
 use glam::{Vec2, Vec3};
 use pa_render::{BackdropDesc, Environment, srgb};
+use pa_sim::CharacterId;
 use pa_world::RegionId;
 
 fn cider() -> Environment {
@@ -164,12 +165,12 @@ fn abbey() -> Environment {
         vignette: 0.18,
         layers: [
             (8, 0.42, Vec3::new(1.22, 1.26, 1.04)),
-            (9, 0.36, Vec3::new(1.10, 1.12, 1.20)),
+            (9, 0.34, Vec3::new(1.30, 1.12, 0.84)),
             (7, 0.33, Vec3::new(1.45, 1.32, 1.12)),
-            (4, 0.24, Vec3::new(1.12, 1.14, 1.26)),
+            (4, 0.24, Vec3::new(1.24, 1.16, 1.02)),
             (10, 0.42, Vec3::new(1.45, 0.95, 0.60)),
             (11, 0.40, Vec3::new(1.30, 1.24, 1.14)),
-            (17, 0.50, Vec3::new(1.02, 1.06, 1.10)),
+            (17, 0.50, Vec3::new(0.86, 1.08, 0.86)),
             (18, 0.25, Vec3::new(1.55, 1.62, 1.78)),
         ],
     }
@@ -226,19 +227,109 @@ pub fn environment(region: RegionId) -> Environment {
     }
 }
 
+/// The light while a finisher lasts: `out` is `clear` turned by `k` (0 to 1) towards the mood of its character.
+pub fn mood(clear: &Environment, out: &mut Environment, hero: CharacterId, k: f32) {
+    // Sun, sky at the zenith and the horizon, haze; then how far to go, and what the picture loses and gains.
+    let (sun, zenith, horizon, fog, share, saturation, vignette) = match hero {
+        // Night falls and the moon is the light.
+        CharacterId::OrchardWitch => (
+            Vec3::new(0.40, 0.54, 0.92),
+            srgb(0x0b1436),
+            srgb(0x38508a),
+            srgb(0x3c5288),
+            0.85,
+            0.94,
+            0.14,
+        ),
+        CharacterId::Reaper => (
+            Vec3::new(0.62, 0.92, 0.86),
+            srgb(0x1c4a56),
+            srgb(0x7fb0a4),
+            srgb(0x6f9c94),
+            0.45,
+            0.88,
+            0.16,
+        ),
+        CharacterId::Huntsman => (
+            Vec3::new(0.86, 1.08, 0.74),
+            srgb(0x1f5a58),
+            srgb(0xb8d49a),
+            srgb(0x8fb088),
+            0.40,
+            1.04,
+            0.10,
+        ),
+        CharacterId::Scarecrow => (
+            Vec3::new(0.66, 0.48, 0.80),
+            srgb(0x2a1a44),
+            srgb(0x7a4f86),
+            srgb(0x5f4470),
+            0.65,
+            0.92,
+            0.18,
+        ),
+    };
+    let t = k.clamp(0.0, 1.0) * share;
+    out.sun_color = clear.sun_color.lerp(sun, t);
+    out.sky_zenith = clear.sky_zenith.lerp(zenith, t);
+    out.sky_horizon = clear.sky_horizon.lerp(horizon, t);
+    out.fog_color = clear.fog_color.lerp(fog, t);
+    out.ambient_sky = clear.ambient_sky.lerp(sun * 0.34, t * 0.6);
+    out.ambient_ground = clear.ambient_ground.lerp(sun * 0.22, t * 0.6);
+    out.sun_glow = clear.sun_glow * (1.0 - 0.7 * t);
+    out.saturation = clear.saturation + (saturation - 1.0) * k;
+    out.vignette = clear.vignette + vignette * k;
+}
+
 pub fn horizon(region: RegionId, seed: u64) -> BackdropDesc {
     let mut d = BackdropDesc::mountains(seed as u32);
     if region == RegionId::HighAbbey {
         // Snowy peaks standing out of the cloud sea and fading into mist at their feet; the near ring of wooded hills is
         // pushed out and sunk so that no wall of hill closes the view from the ledges.
         let peaks = [
-            (2600.0, 700.0, 1150.0, -300.0, 11.0, Vec3::new(0.92, 0.96, 1.12), 0.95),
-            (1500.0, 520.0, 620.0, -250.0, 10.0, Vec3::new(0.82, 0.90, 1.08), 0.55),
-            (900.0, 380.0, 300.0, -170.0, 12.0, Vec3::new(0.66, 0.76, 0.96), 0.5),
-            (420.0, 500.0, 260.0, -230.0, 10.0, Vec3::new(0.54, 0.62, 0.80), 0.45),
+            (
+                2600.0,
+                700.0,
+                1150.0,
+                -300.0,
+                11.0,
+                Vec3::new(0.92, 0.96, 1.12),
+                0.95,
+            ),
+            (
+                1500.0,
+                520.0,
+                620.0,
+                -250.0,
+                10.0,
+                Vec3::new(0.82, 0.90, 1.08),
+                0.55,
+            ),
+            (
+                900.0,
+                380.0,
+                300.0,
+                -170.0,
+                12.0,
+                Vec3::new(0.66, 0.76, 0.96),
+                0.5,
+            ),
+            (
+                420.0,
+                500.0,
+                260.0,
+                -230.0,
+                10.0,
+                Vec3::new(0.54, 0.62, 0.80),
+                0.45,
+            ),
         ];
-        for (r, (distance, depth, height, base, cells, color, far)) in d.ranges.iter_mut().zip(peaks) {
-            (r.distance, r.depth, r.height, r.base, r.cells, r.color, r.far) = (distance, depth, height, base, cells, color, far);
+        for (r, (distance, depth, height, base, cells, color, far)) in
+            d.ranges.iter_mut().zip(peaks)
+        {
+            (
+                r.distance, r.depth, r.height, r.base, r.cells, r.color, r.far,
+            ) = (distance, depth, height, base, cells, color, far);
         }
     }
     d

@@ -21,6 +21,33 @@ impl Chart {
     }
 }
 
+/// Trees of every region: plain ones, Amberwood's, the Abbey's maples, the Orchard's.
+fn is_tree(a: &str) -> bool {
+    a.starts_with("tree")
+        || a.starts_with("aw_tree")
+        || a.starts_with("ha_maple")
+        || a.starts_with("lo_frost_tree")
+        || a.starts_with("lo_mushroom_giant")
+}
+
+/// Houses and halls of Brindlewick and the Abbey.
+fn is_building(a: &str) -> bool {
+    a.starts_with("bw_house")
+        || matches!(
+            a,
+            "bw_tavern"
+                | "bw_bakery"
+                | "bw_workshop"
+                | "bw_gallery"
+                | "bw_tower"
+                | "bw_watermill"
+                | "ha_chapel"
+                | "ha_chapel_abbey"
+                | "ha_library"
+                | "ha_tower"
+        )
+}
+
 pub fn draw(level: &Level) -> Chart {
     let g = &level.ground;
     let extent = g.size().max_element();
@@ -113,12 +140,21 @@ pub fn draw(level: &Level) -> Chart {
         }
         let c = Vec2::new(p.position.x, p.position.z);
         let glyph: &[&str] = match p.asset.as_str() {
-            a if a.starts_with("tree") => &crown,
-            a if a.starts_with("conifer") => &fir,
-            a if a.starts_with("cottage") || a.starts_with("barn") || a.starts_with("house") => {
+            a if a.starts_with("conifer") || a == "lo_frost_tree" => &fir,
+            a if is_tree(a) => &crown,
+            a if a.starts_with("cottage")
+                || a.starts_with("barn")
+                || a.starts_with("house")
+                || is_building(a) =>
+            {
                 &house
             }
-            a if a.starts_with("rock") => &stone,
+            a if a.starts_with("rock")
+                || a.starts_with("ha_outcrop")
+                || a == "aw_standing_stone" =>
+            {
+                &stone
+            }
             _ => continue,
         };
         // Woods would turn solid; keep symbols apart.

@@ -172,7 +172,7 @@ impl StatBlock {
         }
         s.set(Stat::CritChance, 0.05);
         s.set(Stat::CritDamage, 2.0);
-        s.set(Stat::PickupRadius, 4.0);
+        s.set(Stat::PickupRadius, 6.0);
         s
     }
 }

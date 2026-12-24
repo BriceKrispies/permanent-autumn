@@ -286,7 +286,8 @@ pub fn run(assets: &Path, args: &[String]) -> Result<()> {
 
 /// Plays a scene for real and photographs it. The script is a list of steps separated by spaces:
 /// `at:x,z,yaw[,pitch]` moves the player relative to the start, `enemy:Kind,x,z` places an enemy, `item:Name_with_underscores,n`,
-/// `coins:n`, `hold:keys,ticks` (w a s d space sprint fire alt q e shift r use), `wait:ticks`, `hurt:n`, `peace`, `boss`, `shot`.
+/// `coins:n`, `hold:keys,ticks` (w a s d space sprint fire alt q e shift r use), `wait:ticks`, `hurt:n`, `peace`, `boss`,
+/// `cards:1` or `cards:0` (skills explained), `shot`.
 fn staged(r: &mut Renderer, level: Level, a: &Args, script: &str) -> Result<()> {
     use crate::{hud, session::Session};
     use pa_sim::{Buttons as B, Input, RunConfig};
@@ -390,6 +391,7 @@ fn staged(r: &mut Renderer, level: Level, a: &Args, script: &str) -> Result<()> 
                 }
                 advance(&mut s, r, n, &input);
             }
+            "cards" => s.cues.explain = num(0) > 0.0,
             "shot" => {
                 for _ in 0..2 {
                     let frame = s.frame(&r.library, yaw, pitch, 1.0, 1e-4);

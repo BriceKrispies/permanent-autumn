@@ -4,6 +4,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::DT;
+use crate::boss::Season;
 use crate::chain::{ProcChain, Source};
 use crate::collide::{Body, Place};
 use crate::combat::{Blast, EnemyStrike, Strike};
@@ -35,10 +36,56 @@ pub enum FieldKind {
     ThresherStorm,
     /// A reaper's gathering sweep: foes are drawn toward the reaper.
     Gather,
-    /// The Scarecrow's fear: foes within flee and crows loosed inside strike harder.
+    /// The Scarecrow's fear: foes within flee.
     Terror,
     /// The Scarecrow's effigy: foes are drawn toward it.
     Lure,
+    /// The wave of the Witch's Germinate, which harms nothing itself.
+    Germination,
+    /// The ground under the Witch's moon, where its seeds fall.
+    HarvestMoon,
+
+    // Laid out by the arenas of bosses
+    ScythedRow,
+    BurningRow,
+    DanceTile,
+    /// Where a rocket comes down.
+    RocketMark,
+    MistBank,
+    /// Safe ground in the dark.
+    LightPool,
+    SeasonGround(Season),
+    RimeIce,
+    /// Ground the frost has not reached.
+    ThawedGround,
+    BrazierGlow,
+    IcicleMark,
+}
+
+impl FieldKind {
+    /// Whether exposure cannot reach the player inside.
+    pub fn is_refuge(self) -> bool {
+        matches!(
+            self,
+            Self::LightPool | Self::ThawedGround | Self::BrazierGlow
+        )
+    }
+
+    /// Whether an arena lays it out rather than an attack.
+    pub fn of_arena(self) -> bool {
+        self.is_refuge()
+            || matches!(
+                self,
+                Self::ScythedRow
+                    | Self::BurningRow
+                    | Self::DanceTile
+                    | Self::RocketMark
+                    | Self::MistBank
+                    | Self::SeasonGround(_)
+                    | Self::RimeIce
+                    | Self::IcicleMark
+            )
+    }
 }
 
 pub const MAX_FIELDS: usize = 96;
@@ -74,7 +121,7 @@ pub struct Field {
     pub heal: f32,
     pub flavour: Flavour,
     pub status: Option<StatusHit>,
-    /// Speed at which victims are drawn to the centre.
+    /// Speed at which victims are drawn to the centre, or driven from it if negative.
     pub pull: f32,
     /// Strikes only at its edge, and each victim once.
     pub ring: bool,
@@ -87,9 +134,6 @@ pub struct Field {
     pub follow: Follow,
     /// Goes off when the field ends.
     pub burst: Option<Burst>,
-    /// Counts as a plant for abilities that make plants grow.
-    pub plant: bool,
-    pub generation: u8,
     pub source: Source,
     pub chain: ProcChain,
     pub serial: u64,
@@ -127,8 +171,6 @@ impl Field {
             fertile: false,
             follow: Follow::None,
             burst: None,
-            plant: false,
-            generation: 0,
             source,
             chain: ProcChain::root(0.0),
             serial: 0,
@@ -144,6 +186,9 @@ impl Field {
             && (p.y - self.pos.y).abs() <= FIELD_HEIGHT
     }
 }
+
+/// Fastest a field drives a light body outward, so that none is flung about at its edge.
+const MAX_PUSH: f32 = 10.0;
 
 /// Where a body ends up when a field draws it in for a tick. Moving it apart from its own velocity keeps the pull
 /// from being lost to ground friction.
@@ -189,6 +234,10 @@ impl Sim {
             pos: f.pos,
             radius: f.radius,
         });
+        // An arena lays out dozens at a time, which would set the player's rules off for nothing.
+        if f.kind.of_arena() {
+            return Some(id);
+        }
         let ctx = EffectCtx {
             pos: f.pos,
             dir: f.vel.normalize_or_zero(),
@@ -283,7 +332,7 @@ impl Sim {
                         &self.place,
                         f,
                         e.pos,
-                        f.pull / def.mass,
+                        (f.pull / def.mass).max(-MAX_PUSH),
                         def.radius,
                         def.height,
                     );
@@ -353,7 +402,7 @@ impl Sim {
             self.state.player.pos =
                 drawn(&self.place, f, feet, f.pull, PLAYER_RADIUS, PLAYER_HEIGHT);
         }
-        if pulse {
+        if pulse && (f.damage > 0.0 || f.status.is_some()) {
             self.enemy_area_hit(f.pos, f.radius, FIELD_HEIGHT, &strike);
         }
     }
@@ -406,9 +455,5 @@ impl Sim {
                 can_crit: true,
             },
         );
-        if f.plant {
-            let kit = self.character().kit;
-            kit.plant_burst(self, f.pos, f.generation);
-        }
     }
 }

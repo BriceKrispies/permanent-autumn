@@ -24,7 +24,7 @@ pub static DEF: EnemyDef = EnemyDef {
             wake: 5.0,
             patience: 18.0,
         },
-        Behaviour::Pursue { stop: 2.6 },
+        Behaviour::Pursue { stop: 2.4 },
     ],
     attacks: &[
         AttackDef {
@@ -34,7 +34,7 @@ pub static DEF: EnemyDef = EnemyDef {
             commit: 0.35,
             release: 0.5,
             recovery: 0.9,
-            cooldown: 3.0,
+            cooldown: 4.5,
             pattern: Pattern::Leap { radius: 1.8 },
             flavour: Flavour::Nature,
             status: Some(StatusHit::new(StatusKind::Root, 1.6, 1.0)),
@@ -42,14 +42,14 @@ pub static DEF: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Grasp",
-            range: (0.0, 2.8),
+            range: (0.0, 3.3),
             anticipation: 0.6,
             commit: 0.25,
             release: 0.15,
             recovery: 0.7,
             cooldown: 1.2,
             pattern: Pattern::Sweep {
-                reach: 2.6,
+                reach: 3.2,
                 half_angle: 1.2,
             },
             flavour: Flavour::Nature,

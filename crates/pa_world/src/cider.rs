@@ -43,7 +43,7 @@ const PLANS: [Plan; 3] = [
         mill: [-36.0, -68.0],
         mill_height: 14.4,
         mill_spread: 52.0,
-        houses: &[("cottage_0", [14.5, -60.0], -1.2), ("cottage_1", [19.8, -42.5], -1.32), ("cottage_1", [29.0, -66.0], 2.7), ("barn", [48.0, -44.0], -0.4), ("cottage_0", [58.0, -62.0], 0.3), ("cottage_1", [70.0, -34.0], -1.8)],
+        houses: &[("cottage_0", [14.5, -60.0], -1.2), ("cottage_1", [19.8, -42.5], -1.32), ("cottage_0", [42.3, -45.0], -2.53), ("cottage_1", [31.4, -44.0], 2.71), ("cottage_1", [29.7, -63.0], 0.61), ("cottage_0", [45.5, -59.5], -1.05), ("barn", [56.0, -68.0], 0.4), ("cottage_1", [70.0, -34.0], -1.8)],
         village: [36.0, -54.0],
         hero: [7.7, -9.6],
         hero_yaw: 0.25,
@@ -51,7 +51,7 @@ const PLANS: [Plan; 3] = [
         mechanisms: [([-27.0, -65.0], "Brake wheel", "mill_brake"), ([-73.0, -23.0], "Sluice gate", "mill_sluice"), ([66.0, -52.0], "Drive gear", "mill_gear")],
         fields: &[([24.0, -24.0], 15.0), ([46.0, -14.0], 17.0), ([84.0, -72.0], 20.0), ([-46.0, 12.0], 20.0)],
         orchards: &[([-36.0, -52.0], 34.0), ([-76.0, -70.0], 24.0), ([60.0, -96.0], 26.0), ([-60.0, -20.0], 22.0), ([26.0, -88.0], 14.0)],
-        merchant: [33.0, -46.0],
+        merchant: [36.0, -51.0],
         exit: [6.0, -147.0],
     },
     Plan {
@@ -85,6 +85,8 @@ const PLANS: [Plan; 3] = [
             &[[14.0, -26.0], [2.0, -44.0], [-16.0, -52.0], [-40.0, -46.0], [-62.0, -30.0]],
             &[[2.0, -44.0], [6.0, -68.0], [16.0, -98.0]],
             &[[60.0, -74.0], [84.0, -92.0], [76.0, -122.0], [44.0, -132.0], [8.0, -130.0], [-30.0, -124.0]],
+            // The way up to the mill.
+            &[[-66.0, -58.0], [-74.0, -56.0], [-82.0, -62.0], [-74.0, -70.0]],
         ],
         stream: &[[-130.0, 20.0], [-84.0, 4.0], [-50.0, 2.0], [-30.0, -6.0], [-28.0, -30.0], [-28.0, -56.0], [-14.0, -76.0], [22.0, -80.0], [44.0, -72.0], [80.0, -60.0], [140.0, -66.0]],
         bridges: &[([-29.2, -13.0], 0.2), ([-28.0, -49.6], -0.2), ([10.6, -79.0], 1.35), ([59.5, -66.0], 1.5)],
@@ -159,7 +161,10 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     b.reserve_line(&main, 3.0);
     let arena = v2(plan.arena) + o;
     b.paint_where(Surface::Dirt, |p, _| (1.0 - smoothstep(9.0, 15.0, p.distance(arena) + fbm(p.x * 0.2, p.y * 0.2, 2, s) * 4.0)) * 0.8);
+    b.paint_where(Surface::Dirt, |p, _| 0.95 * (1.0 - smoothstep(16.0, 18.0, p.distance(arena))));
+    b.paint_where(Surface::Rock, |p, _| 0.45 * (smoothstep(17.6, 18.3, p.distance(arena)) * (1.0 - smoothstep(18.9, 19.6, p.distance(arena)))));
     b.reserve(arena, 13.0);
+    b.bare.push((arena, 17.3));
     // Roads levelled the banks where they cross; reopen the channel there.
     let field = b.stream(&line(plan.stream, o), 2.5, WATER, 1.25, 1.1);
     b.level.water.truncate(b.level.water.len() / 2);
@@ -282,6 +287,8 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         }
     });
 
+    threshing_ground(&mut b, arena, &curve(&main, 1.0), &to_road, &cell);
+    wayside(&mut b, plan, layout, o, s, &main, arena, &to_road, &cell);
     ground_cover(&mut b, plan, o, s, &to_road, &main_road, &cell);
 
     for (p, name, asset) in plan.mechanisms {
@@ -472,6 +479,213 @@ fn reference_dressing(b: &mut Builder, o: Vec2) {
         let p = Vec2::new(x, z) + o;
         if !b.under_water(p.x, p.y, 0.3) {
             b.dress(a, p.x, p.y, k, Vec3::ONE);
+        }
+    }
+}
+
+/// The Harvest Warden's threshing ground: a worn round floor, a broken ring of sheaves, hay ricks, a low wall and carts at its
+/// edge, two entrances on the road side, the harvest bell on the far rim and tall banner poles that show it from afar.
+/// Everything stands outside the boss radius, so the floor stays clear for the fight.
+fn threshing_ground(b: &mut Builder, arena: Vec2, main: &[Vec2], to_road: &[f32], cell: &impl Fn(Vec2) -> usize) {
+    use std::f32::consts::{PI, TAU};
+    let nearest = main.iter().copied().min_by(|a, c| a.distance(arena).total_cmp(&c.distance(arena))).unwrap_or(arena + Vec2::Y);
+    let toward = nearest - arena;
+    let a0 = toward.y.atan2(toward.x);
+    let near_gate = |a: f32| [a0 - 0.6, a0 + 0.6].iter().any(|e| ((a - e + PI).rem_euclid(TAU) - PI).abs() < 0.3);
+    let at = |a: f32, r: f32| arena + Vec2::new(a.cos(), a.sin()) * r;
+    let ok = |b: &Builder, p: Vec2| !b.under_water(p.x, p.y, 0.4) && b.is_free(p, 0.8) && b.slope(p.x, p.y) > 0.9 && to_road[cell(p)] > 1.8;
+    // Low wall and sheaves: pieces round the rim with breaks, none at the two entrances.
+    let n = 46;
+    for i in 0..n {
+        let a = i as f32 / n as f32 * TAU;
+        if near_gate(a) {
+            continue;
+        }
+        let k = b.rng.f32();
+        if k < 0.22 {
+            continue;
+        }
+        let p = at(a, 19.4);
+        if !ok(b, p) {
+            continue;
+        }
+        if k < 0.62 {
+            let t = Vec2::new(-a.sin(), a.cos());
+            let w = ["wall_stone_0", "wall_stone_1", "wall_stone_2"][b.rng.below(3)];
+            b.put(w, p.x, p.y, (-t.y).atan2(t.x), 1.0);
+        } else {
+            let q = at(a, 18.4);
+            let yaw = b.rng.range(0.0, TAU);
+            b.put("haybale", q.x, q.y, yaw, 0.9);
+            for _ in 0..3 {
+                let d = Vec2::new(b.rng.range(-0.9, 0.9), b.rng.range(-0.9, 0.9));
+                let sc = b.rng.range(1.1, 1.5);
+                b.dress("wheat_1", q.x + d.x, q.y + d.y, sc, Vec3::ONE);
+            }
+        }
+    }
+    // Hay ricks and carts a little further out, grouped on the sides away from the entrances.
+    for i in 0..14 {
+        let a = i as f32 / 14.0 * TAU + 0.11;
+        if near_gate(a) || b.rng.chance(0.35) {
+            continue;
+        }
+        let p = at(a, 22.5 + b.rng.range(-1.0, 1.5));
+        if !ok(b, p) {
+            continue;
+        }
+        let yaw = b.rng.range(0.0, TAU);
+        if i % 4 == 1 {
+            let jitter = b.rng.range(-0.3, 0.3);
+            b.put("cart", p.x, p.y, a + PI / 2.0 + jitter, 1.0);
+            let q = p + Vec2::new(a.cos(), a.sin()) * 2.4;
+            b.put("crate_apples", q.x, q.y, yaw, 1.0);
+        } else {
+            let k = b.rng.range(1.25, 1.7);
+            b.put("haystack", p.x, p.y, yaw, k);
+        }
+    }
+    // The harvest bell on the rim opposite the road, and a ring of tall banner poles round the ground.
+    let ab = a0 + PI;
+    let bell = at(ab, 20.6);
+    b.put("bw_bell_frame", bell.x, bell.y, yaw_to(arena - bell), 1.0);
+    b.landmark("Harvest bell", "objective", arena.x, arena.y);
+    for k in 0..9 {
+        let a = ab + (k as f32 + 0.5) / 9.0 * TAU;
+        let p = at(a, 20.8);
+        if !near_gate(a) && ok(b, p) {
+            b.put("bw_banner", p.x, p.y, yaw_to(arena - p), 1.0);
+        }
+    }
+}
+
+/// Something to meet every 25 to 35 m along the roads and lanes: field corners with sheaves, apple carts, wells, wayside shrines,
+/// gates in walls, and hedges along field borders. Spacing and kind follow noise, so stretches cluster and others stay empty.
+#[allow(clippy::too_many_arguments)]
+fn wayside(b: &mut Builder, plan: &Plan, layout: u32, o: Vec2, s: u32, main: &[Vec2], arena: Vec2, to_road: &[f32], cell: &impl Fn(Vec2) -> usize) {
+    use std::f32::consts::TAU;
+    let mut paths: Vec<Vec<Vec2>> = vec![curve(main, 1.0)];
+    paths.extend(plan.lanes.iter().map(|l| curve(&line(l, o), 1.0)));
+    let free = |b: &Builder, p: Vec2, r: f32| {
+        to_road[cell(p)] > 3.6
+            && p.distance(arena) > 26.0
+            && !(layout == 0 && p.distance(o) < 62.0)
+            && !b.under_water(p.x, p.y, 0.5)
+            && b.slope(p.x, p.y) > 0.93
+            && b.is_free(p, r)
+    };
+    for path in &paths {
+        let mut i = 14usize;
+        let mut kind_pick = 0usize;
+        while i + 6 < path.len() {
+            let q = path[i];
+            let t = (path[i + 3] - path[i - 3]).normalize_or(Vec2::X);
+            let nrm = Vec2::new(-t.y, t.x);
+            let mood = fbm(q.x * 0.03 + 17.0, q.y * 0.03, 2, s + 41);
+            // Clearings where the noise is low; clusters (a second feature close behind) where it is high.
+            let step = if mood > 0.22 { 11 + b.rng.below(6) } else { 25 + b.rng.below(11) };
+            let skip = mood < -0.12 && b.rng.chance(0.7);
+            if !skip {
+                let side = if b.rng.chance(0.5) { 1.0 } else { -1.0 };
+                let p = q + nrm * side * b.rng.range(5.0, 9.0);
+                if free(b, p, 3.0) {
+                    kind_pick = (kind_pick + 1 + b.rng.below(3)) % 6;
+                    let yaw = yaw_to(-nrm * side);
+                    match kind_pick {
+                        0 => {
+                            b.put("haystack", p.x, p.y, yaw, 1.0);
+                            for _ in 0..3 {
+                                let d = p + Vec2::new(b.rng.range(-3.2, 3.2), b.rng.range(-3.2, 3.2));
+                                if d.distance(p) > 2.4 && free(b, d, 1.0) {
+                                    let yw = b.rng.range(0.0, TAU);
+                                    b.put("haybale", d.x, d.y, yw, 1.0);
+                                }
+                            }
+                            for _ in 0..8 {
+                                let d = p + Vec2::new(b.rng.range(-4.0, 4.0), b.rng.range(-4.0, 4.0));
+                                let sc = b.rng.range(1.1, 1.5);
+                                b.dress("wheat_0", d.x, d.y, sc, Vec3::ONE);
+                            }
+                        }
+                        1 => {
+                            b.put("cart", p.x, p.y, yaw + 1.57, 1.0);
+                            for (dx, dy) in [(2.1, 0.4), (2.6, -0.5)] {
+                                let d = p + Vec2::new(dx, dy);
+                                if free(b, d, 0.5) {
+                                    b.put("crate_apples", d.x, d.y, yaw, 1.0);
+                                }
+                            }
+                        }
+                        2 => {
+                            b.put("well", p.x, p.y, yaw, 1.0);
+                            for (dx, dy) in [(1.9, 0.6), (-1.7, 1.3)] {
+                                let d = p + Vec2::new(dx, dy);
+                                if free(b, d, 0.5) {
+                                    b.put("barrel", d.x, d.y, yaw, 1.0);
+                                }
+                            }
+                        }
+                        3 => {
+                            b.put("signpost", p.x, p.y, yaw, 1.15);
+                            for (k, a) in ["rock_1", "rock_0", "pumpkin_1"].into_iter().enumerate() {
+                                let d = p + Vec2::new(-1.0 + k as f32 * 0.9, 0.9);
+                                if free(b, d, 0.4) {
+                                    b.put(a, d.x, d.y, yaw, 0.8);
+                                }
+                            }
+                            for k in 0..3 {
+                                let d = p + Vec2::new(b.rng.range(-2.0, 2.0), b.rng.range(-2.0, 2.0));
+                                if free(b, d, 0.8) {
+                                    let a = ["shrub_red", "shrub_gold", "shrub_orange"][k];
+                                    b.put(a, d.x, d.y, yaw, 1.0);
+                                }
+                            }
+                        }
+                        4 => {
+                            // A wall with a gate gap, running along the path.
+                            for k in -3..=3 {
+                                if k == 0 {
+                                    continue;
+                                }
+                                let d = p + t * (k as f32 * 2.0 + if k > 0 { 0.6 } else { -0.6 });
+                                if free(b, d, 0.7) {
+                                    let w = ["wall_stone_0", "wall_stone_1", "wall_stone_2"][b.rng.below(3)];
+                                    b.put(w, d.x, d.y, (-t.y).atan2(t.x), 1.0);
+                                }
+                            }
+                            for e in [-1.0f32, 1.0] {
+                                let d = p + t * e * 1.5;
+                                if free(b, d, 0.4) {
+                                    b.put("signpost", d.x, d.y, yaw, 0.9);
+                                }
+                            }
+                        }
+                        _ => {
+                            b.put("tree_hero", p.x, p.y, yaw, 0.6);
+                            b.put("barrel", (p + t * 2.4).x, (p + t * 2.4).y, yaw, 1.0);
+                        }
+                    }
+                }
+            }
+            i += step;
+        }
+    }
+    // Hedges along field borders, with gaps where the noise opens them.
+    for (c, r) in plan.fields {
+        let c = v2(*c) + o;
+        let n = (TAU * r / 1.7) as usize;
+        for k in 0..n {
+            let a = k as f32 / n as f32 * TAU;
+            let gap = fbm(a.cos() * 2.0 + c.x * 0.1, a.sin() * 2.0 + c.y * 0.1, 1, s + 57) < -0.05;
+            if gap {
+                continue;
+            }
+            let p = c + Vec2::new(a.cos(), a.sin()) * (r + 0.6);
+            if free(b, p, 0.9) {
+                let asset = ["shrub_red", "shrub_gold", "shrub_orange"][b.rng.below(3)];
+                let (yaw, sc) = (b.rng.range(0.0, TAU), b.rng.range(1.3, 1.7));
+                b.put(asset, p.x, p.y, yaw, sc);
+            }
         }
     }
 }

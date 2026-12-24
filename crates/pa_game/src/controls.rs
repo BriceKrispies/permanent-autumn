@@ -1,7 +1,8 @@
 //! What is held down, what it is bound to, and how that becomes simulation input.
 
 use glam::Vec2;
-use pa_sim::{Buttons, Input};
+use pa_sim::Buttons;
+use pa_sim::input::{Manual, SprintKey};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
@@ -21,7 +22,9 @@ pub enum Act {
     AbilityR,
     Interact,
     Inventory,
-    Inspect,
+    /// Shows every skill as a card while held. Older profiles know the key as `Inspect`, which did nothing.
+    #[serde(alias = "Inspect")]
+    Explain,
     Pause,
 }
 
@@ -60,7 +63,7 @@ impl Act {
         (Act::AbilityR, "Final ability", ["KeyR", "PadNorth"]),
         (Act::Interact, "Use", ["KeyF", "PadWest"]),
         (Act::Inventory, "Satchel and map", ["Tab", "PadSelect"]),
-        (Act::Inspect, "Inspect weapon", ["KeyV", "PadDPadUp"]),
+        (Act::Explain, "Explain abilities", ["KeyV", "PadDPadUp"]),
         (Act::Pause, "Pause", ["Escape", "PadStart"]),
     ];
 }
@@ -153,8 +156,8 @@ impl Devices {
             .is_some_and(|k| k.iter().any(|n| !n.is_empty() && self.pressed.contains(n)))
     }
 
-    /// Input for a tick. Presses shorter than a tick still count, because `pressed` is merged in.
-    pub fn sim_input(&self, b: &Bindings, yaw: f32, pitch: f32, sprint: bool) -> Input {
+    /// What the hands do now. Presses shorter than a tick still count, because `pressed` is merged in.
+    pub fn manual(&self, b: &Bindings, look: Vec2, sprint_toggle: bool) -> Manual {
         let on = |a| self.down(b, a) || self.hit(b, a);
         let axis = |p, n| f32::from(u8::from(on(p))) - f32::from(u8::from(on(n)));
         let mut buttons = Buttons::NONE;
@@ -170,15 +173,18 @@ impl Devices {
         ] {
             buttons.set(k, on(a));
         }
-        buttons.set(Buttons::SPRINT, sprint);
-        let v =
-            Vec2::new(axis(Act::Right, Act::Left), axis(Act::Forward, Act::Back)) + self.stick_move;
-        Input {
-            move_axis: v.clamp_length_max(1.0),
-            yaw,
-            pitch,
+        Manual {
+            axis: Vec2::new(axis(Act::Right, Act::Left), axis(Act::Forward, Act::Back))
+                + self.stick_move,
             buttons,
-            command: None,
+            look,
+            sprint: if sprint_toggle {
+                SprintKey::Toggle {
+                    pressed: self.hit(b, Act::Sprint),
+                }
+            } else {
+                SprintKey::Held(self.down(b, Act::Sprint))
+            },
         }
     }
 }

@@ -20,7 +20,7 @@ pub static DEF: EnemyDef = EnemyDef {
     behaviours: &[Behaviour::Orbit { radius: 10.0 }],
     attacks: &[AttackDef {
         name: "Dive",
-        range: (5.0, 15.0),
+        range: (5.0, 12.0),
         anticipation: 0.7,
         commit: 0.3,
         release: 0.65,

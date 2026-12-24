@@ -842,6 +842,39 @@ fn observe(name: &str, sim: &mut Sim) -> f32 {
                 .map_or(0.0, |s| s.ticks as f32)
         }
         "Autumn's Ledger" => stat(sim, Stat::CoinGain),
+        "Reaping Hook" => {
+            around(sim, Vec3::new(0.0, 0.0, -8.0), 2.0, 6);
+            run(sim, &press(Buttons::PRIMARY), 15.0, |_| {});
+            dealt(name, sim)
+        }
+        "King's Baton" => {
+            around(sim, Vec3::new(0.0, 0.0, -30.0), 2.5, 6);
+            slay(sim);
+            wait(sim, 2.0);
+            dealt(name, sim)
+        }
+        "Hollow Crown" => {
+            let mut untouchable = 0;
+            wait(sim, 0.5);
+            run(sim, &press(Buttons::ABILITY_SHIFT), 3.0, |s| {
+                untouchable = untouchable.max(s.state.player.invulnerable)
+            });
+            untouchable as f32
+        }
+        "The Fifth Season" => {
+            sim.state.player.health = 10.0;
+            run(sim, &press(Buttons::ABILITY_Q), 0.5, |_| {});
+            sim.state.player.health
+        }
+        "Winter's Heart" => {
+            let mut lives = 0;
+            while sim.state.player_alive() {
+                hurt(sim, 1.0e6);
+                lives += 1;
+                sim.step(&Input::default());
+            }
+            lives as f32
+        }
         _ => panic!("{name} has no observation here: add one that shows what it does"),
     }
 }

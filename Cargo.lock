@@ -1963,10 +1963,12 @@ name = "pa_bot"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "bincode",
  "glam",
  "pa_sim",
  "pa_world",
  "rayon",
+ "serde",
 ]
 
 [[package]]

@@ -41,6 +41,8 @@ impl GroundHazard {
 
 /// Longest wait in seconds between recovering from one attack and starting a different one.
 const PAUSE: f32 = 1.2;
+/// Share of the old idle time between attacks that is left.
+pub(crate) const IDLE: f32 = 0.78;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Pattern {
@@ -69,6 +71,15 @@ pub enum Pattern {
         kind: ProjectileKind,
         count: u32,
         fan: f32,
+        speed: f32,
+        radius: f32,
+    },
+    /// Tight bundles of shots thrown out evenly all around, the first at the victim. The gaps between them are wide
+    /// enough to step into.
+    Sheaves {
+        kind: ProjectileKind,
+        sheaves: u32,
+        each: u32,
         speed: f32,
         radius: f32,
     },
@@ -112,6 +123,7 @@ impl Pattern {
             Pattern::Rush { .. }
                 | Pattern::Leap { .. }
                 | Pattern::Shoot { .. }
+                | Pattern::Sheaves { .. }
                 | Pattern::Storm { .. }
         )
     }
@@ -326,6 +338,25 @@ impl Sim {
                     self.spawn_projectile(p);
                 }
             }
+            Pattern::Sheaves {
+                kind,
+                sheaves,
+                each,
+                speed,
+                radius,
+            } => {
+                let muzzle = e.center() + dir * e.def().radius;
+                let base = (e.aim + Vec3::Y * 1.0 - muzzle).normalize_or(dir);
+                for i in 0..sheaves * each {
+                    let (sheaf, straw) = (i / each, i % each);
+                    let angle = sheaf as f32 / sheaves as f32 * std::f32::consts::TAU
+                        + (straw as f32 - (each - 1) as f32 * 0.5) * 0.07;
+                    let mut p =
+                        self.enemy_shot(&e, kind, muzzle, rotate_y(base, angle) * speed, &strike);
+                    p.radius = radius;
+                    self.spawn_projectile(p);
+                }
+            }
             Pattern::Lob {
                 kind,
                 count,
@@ -469,7 +500,9 @@ impl Sim {
         e.action.enter(Phase::Recovery, ticks(a.recovery));
         // Only a short breath holds every attack back. Were it the full cooldown, one rarely used move would silence
         // all the others for as long.
-        e.cooldown = ticks(a.recovery + a.cooldown.min(PAUSE) * jitter);
+        // Bosses leave the least dead time.
+        let idle = if e.def().boss { IDLE * 0.8 } else { IDLE };
+        e.cooldown = ticks(a.recovery + a.cooldown.min(PAUSE) * idle * jitter);
         e.guarding = false;
         if let Pattern::Rush { .. } = a.pattern {
             e.vel *= 0.3;
@@ -489,7 +522,7 @@ impl Sim {
     }
 
     /// First shot on the spot, the rest spread evenly around it.
-    fn scattered(&mut self, center: Vec3, i: u32, scatter: f32) -> Vec3 {
+    pub(crate) fn scattered(&mut self, center: Vec3, i: u32, scatter: f32) -> Vec3 {
         if i == 0 {
             return center;
         }

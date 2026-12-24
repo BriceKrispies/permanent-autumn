@@ -100,7 +100,7 @@ fn plan(layout: u32) -> Plan {
         0 => Plan {
             hollow: 44.0,
             arena: (270.0, 40.0),
-            exit: (90.0, 10.0),
+            exit: (270.0, 24.0),
             start: (270.0, 108.0),
             merchant: (330.0, 50.0),
             rises: vec![Rise {
@@ -112,7 +112,7 @@ fn plan(layout: u32) -> Plan {
             ramps: vec![
                 ((0.0, 118.0), (0.0, 104.0)),
                 ((180.0, 118.0), (180.0, 104.0)),
-                ((270.0, 118.0), (270.0, 104.0)),
+                ((270.0, 126.0), (270.0, 110.0)),
                 ((300.0, 66.0), (300.0, 80.0)),
                 ((120.0, 66.0), (120.0, 80.0)),
             ],
@@ -174,7 +174,7 @@ fn plan(layout: u32) -> Plan {
         1 => Plan {
             hollow: 16.0,
             arena: (270.0, 40.0),
-            exit: (90.0, 10.0),
+            exit: (270.0, 24.0),
             start: (270.0, 120.0),
             merchant: (210.0, 100.0),
             rises: vec![
@@ -201,6 +201,9 @@ fn plan(layout: u32) -> Plan {
                 ((90.0, 84.0), (90.0, 72.0)),
                 ((180.0, 84.0), (180.0, 72.0)),
                 ((0.0, 84.0), (0.0, 72.0)),
+                ((90.0, 36.0), (90.0, 48.0)),
+                ((180.0, 36.0), (180.0, 48.0)),
+                ((0.0, 36.0), (0.0, 48.0)),
             ],
             bridges: vec![((90.0, 60.0), (180.0, 60.0)), ((90.0, 60.0), (0.0, 60.0))],
             roads: vec![ring(120.0)],
@@ -251,7 +254,7 @@ fn plan(layout: u32) -> Plan {
         _ => Plan {
             hollow: 44.0,
             arena: (270.0, 40.0),
-            exit: (90.0, 10.0),
+            exit: (270.0, 24.0),
             start: (270.0, 132.0),
             merchant: (60.0, 62.0),
             rises: vec![
@@ -350,7 +353,27 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     let start = pol(plan.start);
     let (frost_deg, c0, c1) = plan.frost;
     let frost_dir = dir_of(frost_deg);
-    let cold = move |p: Vec2| smoothstep(c0, c1, p.dot(frost_dir));
+    // The season border wanders on two scales (about 8 m and 2.5 m), so snow runs in tongues into the leaves and leaves
+    // drift over the snow. In the arena and at the trunk it only frays, so each half still reads plainly.
+    let wander = move |p: Vec2| {
+        let w = fbm(p.x * 0.013, p.y * 0.013, 2, s + 31) * 16.0
+            + fbm(p.x * 0.06, p.y * 0.06, 2, s + 37) * 5.0;
+        w * smoothstep(ARENA_R - 2.0, ARENA_R + 16.0, p.distance(arena))
+            * smoothstep(12.0, 40.0, p.length())
+            + fbm(p.x * 0.11, p.y * 0.11, 2, s + 41) * 7.0
+            + fbm(p.x * 0.45, p.y * 0.45, 2, s + 43) * 2.4
+    };
+    let cold = move |p: Vec2| smoothstep(c0, c1, p.dot(frost_dir) + wander(p));
+    // Where the border crosses the line `t` metres along it.
+    let border_u = move |t: f32| {
+        let tv = frost_dir.perp();
+        let mid = (c0 + c1) * 0.5;
+        let mut u = mid;
+        for _ in 0..5 {
+            u = mid - wander(tv * t + frost_dir * u);
+        }
+        u
+    };
     let fields: Vec<(Vec2, f32)> = plan.fields.iter().map(|&(c, r)| (pol(c), r)).collect();
 
     // Ground: rolling lowland, a rim, the hollow round the tree, the flat arena, then the raised ground.
@@ -406,11 +429,23 @@ pub fn generate(seed: u64, layout: u32) -> Level {
                 && p.length() > edge - 14.0
                 && p.length() < edge
                 && h > TOP - 0.5;
-            if on { 1.0 } else { 0.0 }
+            if on {
+                1.0
+            } else {
+                0.0
+            }
         });
     }
     b.paint_where(Surface::Cobble, |p, _| {
         1.0 - smoothstep(ARENA_R - 8.0, ARENA_R - 3.0, p.distance(arena))
+    });
+    // The arena floor is two seasons: leaf litter on the warm half, snow on the frozen half, the border following the
+    // frontier through the tree, with cobbles showing through.
+    b.paint_where(Surface::LeafLitter, |p, _| {
+        (1.0 - smoothstep(ARENA_R - 6.0, ARENA_R - 2.0, p.distance(arena))) * (1.0 - cold(p)) * 0.8
+    });
+    b.paint_where(Surface::Snow, |p, _| {
+        (1.0 - smoothstep(ARENA_R - 6.0, ARENA_R - 2.0, p.distance(arena))) * cold(p) * 0.85
     });
 
     // Roads first, so that the ramps read the levelled ground at their feet.
@@ -473,6 +508,43 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             Vec3::splat(1.4),
             Vec3::ONE,
         );
+    }
+
+    // Inlaid in the floor: a whole ring of flat roots, and leaves or ice scattered on each season's half.
+    for k in 0..16 {
+        let a = (k as f32 + 0.5) / 16.0 * TAU;
+        let p = arena + dir_of(a.to_degrees()) * (ARENA_R - 9.0);
+        let t = Vec2::new(-a.sin(), a.cos());
+        let base = ground(&b, p) - Vec3::Y * 0.03;
+        push(
+            &mut b,
+            "lo_ring_root",
+            base,
+            (-t.y).atan2(t.x),
+            Vec3::new(0.95, 0.5, 1.3),
+            Vec3::ONE,
+        );
+    }
+    for _ in 0..170 {
+        let a = b.rng.range(0.0, TAU);
+        let d = ARENA_R * b.rng.f32().sqrt() * 0.92;
+        let p = arena + dir_of(a.to_degrees()) * d;
+        let c = cold(p);
+        let (asset, sc) = if c > 0.55 {
+            if b.rng.chance(0.35) {
+                ("lo_leaf_ice", b.rng.range(0.5, 0.8))
+            } else {
+                ("lo_drift", b.rng.range(0.5, 1.0))
+            }
+        } else if c < 0.45 {
+            (
+                pick(&mut b, &["leafpile_0", "leafpile_1"]),
+                b.rng.range(0.9, 1.3),
+            )
+        } else {
+            continue;
+        };
+        b.dress(asset, p.x, p.y, sc, Vec3::ONE);
     }
 
     // The arena: open floor, ringed by low roots with gaps for the ways in.
@@ -586,7 +658,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     let tv = frost_dir.perp();
     let mut t = -150.0;
     while t < 150.0 {
-        let u = b.rng.range(-2.0, 9.0);
+        let u = border_u(t) + b.rng.range(-2.0, 9.0);
         let p = tv * t + frost_dir * u;
         t += b.rng.range(3.5, 7.0);
         let k = b.rng.f32();
@@ -613,7 +685,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     }
     let mut t = -140.0;
     while t < 140.0 {
-        let p = tv * t + frost_dir * b.rng.range(7.0, 13.0);
+        let p = tv * t + frost_dir * (border_u(t) + b.rng.range(7.0, 13.0));
         t += b.rng.range(22.0, 30.0);
         if p.length() < 26.0
             || p.distance(start) < 45.0
@@ -742,9 +814,19 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             return;
         }
         if c > 0.55 {
-            if roll < 0.12 {
-                let sc = b.rng.range(1.2, 2.6);
+            let open = fbm(p.x * 0.018, p.y * 0.018, 3, 4417);
+            if roll < 0.12 || (open > 0.12 && roll < 0.4) {
+                let sc = b.rng.range(1.2, 2.6) * (1.0 + open.max(0.0) * 2.0);
                 b.dress("lo_drift", p.x, p.y, sc, Vec3::ONE);
+            } else if open > 0.05
+                && roll > 0.9
+                && plan.objectives.iter().all(|(o, _)| {
+                    let o = pol(*o);
+                    p.distance(o) > 26.0 && seg_distance(p, start, o) > 14.0
+                })
+            {
+                let sc = b.rng.range(0.42, 0.65);
+                b.dress("lo_fallen_log", p.x, p.y, sc, Vec3::ONE);
             }
         } else if roll < 0.32 {
             let a = pick(b, &["leafpile_0", "leafpile_1"]);
@@ -758,9 +840,28 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             b.dress(a, p.x, p.y, 1.2, Vec3::ONE);
         }
     });
+    // Tongues and drifts across the border: leaves lying on the snow, snow lying among the leaves.
+    b.scatter(2.8, |b, p, roll| {
+        let c = cold(p);
+        if roll > 0.3
+            || p.distance(arena) < ARENA_R + 2.0
+            || p.length() < 16.0
+            || road_d[cell(p)] < 2.5
+            || b.slope(p.x, p.y) < 0.85
+        {
+            return;
+        }
+        if c > 0.45 && c < 0.9 {
+            let a = pick(b, &["leafpile_0", "leafpile_1"]);
+            b.dress(a, p.x, p.y, 1.1, Vec3::ONE);
+        } else if c > 0.1 && c <= 0.45 {
+            let sc = b.rng.range(0.9, 1.7);
+            b.dress("lo_drift", p.x, p.y, sc, Vec3::ONE);
+        }
+    });
     // Burning colour on the warm side of the frontier: shrubs and heaped leaves right up to the ice.
     b.scatter(4.0, |b, p, roll| {
-        let along = p.dot(frost_dir);
+        let along = p.dot(frost_dir) + wander(p);
         if along > c0 - 1.0 || along < c0 - 34.0 || roll > 0.55 || p.length() < 20.0 {
             return;
         }
@@ -777,6 +878,18 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     });
     b.scatter(8.0, |b, p, roll| {
         let c = cold(p);
+        if c > 0.5 && fbm(p.x * 0.018, p.y * 0.018, 3, 4417) < -0.1 && roll < 0.8 {
+            // A dense stand: another tree squeezed in beside this one.
+            let q = p + Vec2::new(b.rng.range(-3.5, 3.5), b.rng.range(-3.5, 3.5));
+            if b.is_free(q, 1.8)
+                && road_d[cell(q)] > 5.0
+                && q.distance(arena) > 36.0
+                && b.slope(q.x, q.y) > 0.9
+            {
+                let (k, yw) = (b.rng.range(0.8, 1.2), b.rng.range(0.0, TAU));
+                place(b, "lo_frost_tree", q, yw, Vec3::splat(k));
+            }
+        }
         if p.length() < 24.0
             || p.abs().max_element() > HALF - 14.0
             || roll > 0.62
@@ -785,6 +898,11 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             || b.slope(p.x, p.y) < 0.9
             || p.distance(arena) < 36.0
         {
+            return;
+        }
+        // Slow noise opens clearings and thickens stands, so the snow forest is not an even grid.
+        let stand = fbm(p.x * 0.018, p.y * 0.018, 3, 4417);
+        if c > 0.5 && stand > 0.1 {
             return;
         }
         let yaw = b.rng.range(0.0, TAU);
@@ -830,8 +948,11 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     // Forward is (-sin yaw, -cos yaw), so this looks from the start at the tree.
     b.level.player_yaw = start.x.atan2(start.y);
     let nav = crate::nav::build(&b.level);
+    let reach = reachable(&nav, start);
+    let mut used: Vec<Vec2> = vec![];
     for (p, name) in plan.objectives {
-        let at = pol(p);
+        let at = settle(&b, &nav, &reach, pol(p), &used);
+        used.push(at);
         let base = ground(&b, at);
         push(
             &mut b,
@@ -846,7 +967,8 @@ pub fn generate(seed: u64, layout: u32) -> Level {
         b.encounter(at.x, at.y, 15.0);
     }
     for &p in &plan.encounters {
-        let at = pol(p);
+        let at = settle(&b, &nav, &reach, pol(p), &used);
+        used.push(at);
         b.encounter(at.x, at.y, 14.0);
     }
     let mut rng = b.rng.fork("treasure");
@@ -864,7 +986,7 @@ pub fn generate(seed: u64, layout: u32) -> Level {
     ];
     for (kind, name, n) in kinds {
         for _ in 0..n {
-            if let Some(p) = spot(&b, &nav, &mut rng, &found) {
+            if let Some(p) = spot(&b, &nav, &reach, &mut rng, &found) {
                 found.push((p, 18.0));
                 let yaw = rng.range(0.0, TAU);
                 b.site(kind, p.x, p.y, yaw, name);
@@ -872,11 +994,17 @@ pub fn generate(seed: u64, layout: u32) -> Level {
             }
         }
     }
-    let mp = pol(plan.merchant);
+    let mp = settle(&b, &nav, &reach, pol(plan.merchant), &used);
+    used.push(mp);
     b.site(SiteKind::Merchant, mp.x, mp.y, 0.0, "Tinker's cart");
     b.landmark("Tinker", "merchant", mp.x, mp.y);
-    let e = pol(plan.exit);
-    b.site(SiteKind::Exit, e.x, e.y, 0.0, "Heart of the Last Tree");
+    let e = settle(&b, &nav, &reach, pol(plan.exit), &used);
+    // The exit is the heart of the tree held in its roots on open ground between the arena and the trunk, seen from the
+    // arena's far edge with the tree behind it. The gate model stands round it, turned to face the arena.
+    let face = yaw_to((arena - e).normalize_or(Vec2::Y));
+    let base = ground(&b, e);
+    push(&mut b, "lo_heart_fruit", base, face, Vec3::ONE, Vec3::ONE);
+    b.site(SiteKind::Exit, e.x, e.y, face, "Heart of the Last Tree");
     b.landmark("Heart of the Last Tree", "objective", e.x, e.y);
     b.landmark("The Last Tree", "mill", 0.0, 0.0);
     b.site(SiteKind::BossGate, arena.x, arena.y, 0.0, "Crown of frost");
@@ -924,7 +1052,7 @@ fn column(b: &mut Builder, base: Vec3, radius: f32, height: f32) {
 /// Colliders of the solid models. Sizes in metres at unit scale, as in last_orchard.py: lo_colossus trunk radius 9.5
 /// and 14 high; lo_frost_tree 0.5 by 3; lo_mill_broken 4.2 by 11; lo_bell_stump 2.6 by 12 (it leans 8 degrees, the
 /// collider stands straight); lo_mushroom_giant stem 1.9 by 9; lo_abbey_arch two piers 1.2 square and 6 high at
-/// x = +-2.4; lo_ice_fall 2.2 by 9; lo_brazier 0.5 by 1.6; lo_statue 1.1 by 3.6.
+/// x = +-2.4; lo_ice_fall 2.2 by 9; lo_brazier 0.8 by 1.8; lo_statue 1.1 by 3.6.
 fn solids(b: &mut Builder, asset: &str, base: Vec3, yaw: f32, scale: Vec3) {
     let rot = Quat::from_rotation_y(yaw);
     match asset {
@@ -934,7 +1062,7 @@ fn solids(b: &mut Builder, asset: &str, base: Vec3, yaw: f32, scale: Vec3) {
         "lo_bell_stump" => column(b, base, 2.6 * scale.x, 12.0 * scale.y),
         "lo_mushroom_giant" => column(b, base, 1.9 * scale.x, 9.0 * scale.y),
         "lo_ice_fall" => column(b, base, 2.2 * scale.x, 9.0 * scale.y),
-        "lo_brazier" => column(b, base, 0.5 * scale.x, 1.6 * scale.y),
+        "lo_brazier" => column(b, base, 0.8 * scale.x, 1.8 * scale.y),
         "lo_statue" => column(b, base, 1.1 * scale.x, 3.6 * scale.y),
         "lo_abbey_arch" => {
             for x in [-2.4f32, 2.4] {
@@ -1185,26 +1313,42 @@ fn vignette(b: &mut Builder, at: Vec2, asset: &str) {
 }
 
 /// A walkable root ramp from `from` (ground) up to `to` (raised ground). The model is scaled to the actual rise and run.
+/// Distance from `p` to the segment `a`..`b`.
+fn seg_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let d = b - a;
+    let t = ((p - a).dot(d) / d.length_squared().max(1e-4)).clamp(0.0, 1.0);
+    p.distance(a + d * t)
+}
+
 fn ramp(b: &mut Builder, from: Vec2, to: Vec2) {
+    // The slope is carved into the terrain itself, 8 m wide and flush with both ends, so what the navigation grid
+    // calls walkable is exactly what a body walks on; a separate ramp slab under a steep terrace edge left a wall
+    // across its head. The stairs model is dressing laid on the carved slope.
     let (h0, h1) = (b.height(from.x, from.y), b.height(to.x, to.y));
     let run = from.distance(to);
-    let yaw = yaw_to((to - from) / run);
-    let base = Vec3::new(from.x, h0, from.y);
+    let dir = (to - from) / run;
+    b.shape(|p, h| {
+        let t = (p - from).dot(dir).clamp(0.0, run);
+        let s = p.distance(from + dir * t);
+        let k = 1.0 - smoothstep(ROOT_HALF + 1.8, ROOT_HALF + 5.8, s);
+        h + (h0 + (h1 - h0) * (t / run) - h) * k
+    });
+    b.paint_where(Surface::Cobble, |p, _| {
+        let t = (p - from).dot(dir).clamp(0.0, run);
+        1.0 - smoothstep(ROOT_HALF + 1.0, ROOT_HALF + 2.5, p.distance(from + dir * t))
+    });
     push(
         b,
         "lo_root_ramp",
-        base,
-        yaw,
+        Vec3::new(from.x, h0, from.y),
+        yaw_to(dir),
         Vec3::new(1.0, (h1 - h0) / ROOT_RISE, run / ROOT_LEN),
         Vec3::ONE,
     );
-    b.level.colliders.push(Collider::Ramp {
-        a: base,
-        b: Vec3::new(to.x, h1, to.y),
-        half_width: ROOT_HALF,
-        thickness: 1.0,
-    });
-    b.reserve_line(&[from, to], 3.4);
+    // Nothing solid at either end or beside the slope.
+    b.reserve_line(&[from, to], 5.0);
+    b.reserve(from - dir * 3.0, 6.0);
+    b.reserve(to + dir * 3.0, 6.0);
 }
 
 /// A flat root bridge between two island centres, cut into deck pieces the length of the model.
@@ -1234,12 +1378,81 @@ fn bridge(b: &mut Builder, from: Vec2, to: Vec2) {
 }
 
 /// A place where a site may stand: walkable, not decked over, level enough, clear of solids and of the avoid list.
-fn spot(b: &Builder, nav: &NavGrid, rng: &mut Rng, avoid: &[(Vec2, f32)]) -> Option<Vec2> {
+/// Cells of the navigation grid connected to the start.
+fn reachable(nav: &NavGrid, start: Vec2) -> Vec<bool> {
+    let mut seen = vec![false; nav.cost.len()];
+    let Some(c) = crate::nav::nearest_walkable(nav, Vec3::new(start.x, 0.0, start.y), 12.0) else {
+        return seen;
+    };
+    let Some((i, j)) = nav.cell_of(c.x, c.z) else {
+        return seen;
+    };
+    let mut stack = vec![(i as i32, j as i32)];
+    seen[(j * nav.width + i) as usize] = true;
+    while let Some((i, j)) = stack.pop() {
+        let here = (j as u32 * nav.width + i as u32) as usize;
+        for (di, dj) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+            let (a, c) = (i + di, j + dj);
+            if a < 0 || c < 0 || a >= nav.width as i32 || c >= nav.depth as i32 {
+                continue;
+            }
+            let k = (c as u32 * nav.width + a as u32) as usize;
+            // A body steps up 0.45 m; a cell edge higher than 0.6 m is a wall however the grid counts it.
+            if nav.cost[k] > 0 && !seen[k] && (nav.floor[k] - nav.floor[here]).abs() < 0.6 {
+                seen[k] = true;
+                stack.push((a, c));
+            }
+        }
+    }
+    seen
+}
+
+/// True when the cell under `p` is walkable, on the ground, and connected to the start.
+fn open_cell(b: &Builder, nav: &NavGrid, reach: &[bool], p: Vec2) -> bool {
+    let Some((i, j)) = nav.cell_of(p.x, p.y) else {
+        return false;
+    };
+    let k = (j * nav.width + i) as usize;
+    nav.cost[k] > 0
+        && reach[k]
+        && (nav.floor[k] - b.height(p.x, p.y)).abs() < 0.3
+        && b.slope(p.x, p.y) > 0.9
+}
+
+/// Moves a wanted site position outward in fixed rings to the first spot that is open with open
+/// neighbours on every side and clear of earlier sites.
+fn settle(b: &Builder, nav: &NavGrid, reach: &[bool], want: Vec2, used: &[Vec2]) -> Vec2 {
+    for ring in 0..40 {
+        let r = ring as f32 * 1.5;
+        let n = if ring == 0 { 1 } else { 16 };
+        for a in 0..n {
+            let t = a as f32 / n as f32 * TAU + ring as f32 * 0.4;
+            let p = want + Vec2::new(t.cos(), t.sin()) * r;
+            let wide = (0..8).all(|k| {
+                let u = k as f32 / 8.0 * TAU;
+                open_cell(b, nav, reach, p + Vec2::new(u.cos(), u.sin()) * 2.5)
+            });
+            if wide && open_cell(b, nav, reach, p) && used.iter().all(|q| q.distance(p) > 12.0) {
+                return p;
+            }
+        }
+    }
+    want
+}
+
+fn spot(
+    b: &Builder,
+    nav: &NavGrid,
+    reach: &[bool],
+    rng: &mut Rng,
+    avoid: &[(Vec2, f32)],
+) -> Option<Vec2> {
     (0..900).find_map(|_| {
         let p = Vec2::new(rng.range(-150.0, 150.0), rng.range(-150.0, 150.0));
         let (i, j) = nav.cell_of(p.x, p.y)?;
         let k = (j * nav.width + i) as usize;
         let ok = nav.cost[k] > 0
+            && reach[k]
             && (nav.floor[k] - b.height(p.x, p.y)).abs() < 0.3
             && b.slope(p.x, p.y) > 0.93
             && b.is_free(p, 1.2)

@@ -2,10 +2,11 @@
 
 use pa_world::RegionId;
 
-use super::{BossDef, BossId, BossPhase};
+use super::{Arena, BossDef, BossId, BossPhase, Combo, Entrance, Step, WeakPoint};
 use crate::enemy::{AttackDef, Behaviour, EnemyDef, EnemyKind, GroundHazard, Pattern};
 use crate::events::Flavour;
 use crate::field::FieldKind;
+use crate::items::ItemId;
 use crate::projectile::ProjectileKind;
 use crate::status::{StatusHit, StatusKind};
 
@@ -23,36 +24,130 @@ pub static DEF: BossDef = BossDef {
     region: RegionId::HighAbbey,
     title: "The Keeper of Seasons",
     body: EnemyKind::KeeperOfSeasons,
-    introduction: 2.8,
-    transition: 2.0,
+    epithet: "Warden of the turning year",
+    introduction: 5.5,
+    entrance: Entrance {
+        from: 0.45,
+        to: 0.45,
+        drop: 9.0,
+        hint: "The rings are turning: the year is about to begin",
+    },
+    transition: 2.2,
     phases: &[
         BossPhase {
             name: "Equinox",
             from_health: 1.0,
             moves: &[GALE, LEAVES, SIGILS, MILL],
             extra_moves: &[LANCE],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(MILL), Step::Open(2.4)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(LEAVES), Step::Do(SIGILS), Step::Rest(0.8)],
+                    weight: 0.8,
+                },
+                Combo {
+                    steps: &[Step::Do(GALE), Step::Open(2.6)],
+                    weight: 1.0,
+                },
+            ],
+            arena: &[Arena::Seasons {
+                ruled: 1,
+                turn: 8.0,
+            }],
+            line: "Every season in its place.",
+            hint: "One quarter belongs to a season: stand in another",
         },
         BossPhase {
             name: "Solstice",
             from_health: 0.66,
             moves: &[GALE, LEAVES, SIGILS, LANCE, MONKS],
             extra_moves: &[RINGS],
+            plan: &[
+                Combo {
+                    steps: &[
+                        Step::Do(LANCE),
+                        Step::Do(LANCE),
+                        Step::Do(SIGILS),
+                        Step::Open(2.2),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(GALE), Step::Open(2.6)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(MONKS), Step::Do(LEAVES), Step::Rest(1.0)],
+                    weight: 0.5,
+                },
+                Combo {
+                    steps: &[Step::Do(LANCE), Step::Do(MILL), Step::Open(2.4)],
+                    weight: 1.0,
+                },
+            ],
+            arena: &[Arena::Seasons {
+                ruled: 2,
+                turn: 8.0,
+            }],
+            line: "Two seasons at once. The year runs wild.",
+            hint: "Keep to the two free quarters; strike when the gale has blown out",
         },
         BossPhase {
             name: "Winter's turn",
             from_health: 0.33,
             moves: &[RINGS, MILL, DIVE, LANCE, GALE],
             extra_moves: &[MONKS],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(DIVE), Step::Open(3.0)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(RINGS), Step::Do(MILL), Step::Open(2.4)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(LANCE),
+                        Step::Do(LANCE),
+                        Step::Do(DIVE),
+                        Step::Open(3.0),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(GALE), Step::Do(RINGS), Step::Open(2.4)],
+                    weight: 0.8,
+                },
+            ],
+            arena: &[Arena::Seasons {
+                ruled: 3,
+                turn: 9.0,
+            }],
+            line: "Winter's turn. Then nothing's.",
+            hint: "Only one quarter is safe, and it moves on; strike after the dive",
         },
     ],
-    coins: 40,
+    weak_point: WeakPoint {
+        name: "the axle of the rings",
+        height: 0.55,
+        hint: "The rings stand still and the axle shows: strike it",
+    },
+    unravel: 4.5,
+    farewell: "The year is standing still",
+    trophy: ItemId(403),
+    par: 110.0,
+    coins: 60,
 };
 
 pub static BODY: EnemyDef = EnemyDef {
     kind: EnemyKind::KeeperOfSeasons,
     name: "The Keeper of Seasons",
     description: "A guardian in lacquered plate that hangs above the cloister. It turns the wind, the falling leaves and the frost, and its brass rings turn with it.",
-    health: 2500.0,
+    health: 2250.0,
     damage: 17.0,
     speed: 3.4,
     turn: 2.6,
@@ -82,17 +177,17 @@ pub static BODY: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Falling leaves",
-            range: (0.0, 25.0),
+            range: (5.0, 25.0),
             anticipation: 1.2,
             commit: 0.4,
             release: 0.3,
             recovery: 1.2,
             cooldown: 8.0,
-            pattern: Pattern::Shoot {
+            pattern: Pattern::Sheaves {
                 kind: ProjectileKind::Petal,
-                count: 10,
-                fan: std::f32::consts::TAU,
-                speed: 6.5,
+                sheaves: 4,
+                each: 4,
+                speed: 20.0,
                 radius: 0.3,
             },
             flavour: Flavour::Wind,
@@ -133,7 +228,7 @@ pub static BODY: EnemyDef = EnemyDef {
             pattern: Pattern::Slam {
                 radius: 3.0,
                 ahead: 0.0,
-                ring: Some((6.0, 18.0)),
+                ring: Some((14.0, 20.0)),
             },
             damage: 1.2,
             ..AttackDef::NEW
@@ -182,14 +277,14 @@ pub static BODY: EnemyDef = EnemyDef {
             pattern: Pattern::Slam {
                 radius: 2.6,
                 ahead: 4.0,
-                ring: Some((5.0, 16.0)),
+                ring: Some((14.0, 18.0)),
             },
             damage: 1.1,
             ..AttackDef::NEW
         },
         AttackDef {
             name: "Mechanical dive",
-            range: (6.0, 18.0),
+            range: (6.0, 15.0),
             anticipation: 1.1,
             commit: 0.35,
             release: 0.9,

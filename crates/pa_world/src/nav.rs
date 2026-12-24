@@ -8,6 +8,10 @@ const CELL: f32 = 1.0;
 const CLEAR: f32 = 0.45;
 const STEP: f32 = 0.55;
 const WADE: f32 = 0.75;
+/// Height between neighbouring cell centres that a walkable slope can reach.
+const CLIMB: f32 = 1.05;
+/// What the player's body steps over; the same as `PLAYER_STEP` in the simulation.
+const BODY_STEP: f32 = 0.45;
 
 /// Height of a ramp's top under `p`, when `p` is over it.
 pub fn ramp_top(a: Vec3, b: Vec3, half_width: f32, p: Vec2) -> Option<f32> {
@@ -21,7 +25,7 @@ pub fn ramp_top(a: Vec3, b: Vec3, half_width: f32, p: Vec2) -> Option<f32> {
 }
 
 /// Horizontal gap between a point and a solid; negative inside.
-fn gap(c: &Collider, p: Vec2) -> f32 {
+pub fn gap(c: &Collider, p: Vec2) -> f32 {
     match *c {
         Collider::Cylinder { base, radius, .. } => p.distance(Vec2::new(base.x, base.z)) - radius,
         Collider::Box { center, half, yaw } => {
@@ -97,6 +101,7 @@ pub fn build(level: &Level) -> NavGrid {
             }
         }
     }
+    block_lips(level, &decked, &mut nav);
     for c in &level.colliders {
         if matches!(c, Collider::Ramp { .. }) {
             continue;
@@ -111,6 +116,44 @@ pub fn build(level: &Level) -> NavGrid {
     }
     keep_reachable(&mut nav, level.player_start);
     nav
+}
+
+/// Closes both cells beside a lip that a body cannot step over, such as a ramp that ends below its landing.
+fn block_lips(level: &Level, decked: &[bool], nav: &mut NavGrid) {
+    const PARTS: usize = 5;
+    let w = nav.width;
+    let ramps: Vec<_> = level.colliders.iter().filter_map(|c| if let Collider::Ramp { a, b, half_width, .. } = *c { Some((a, b, half_width)) } else { None }).collect();
+    let mut lips = Vec::new();
+    for j in 0..nav.depth {
+        for i in 0..w {
+            let k = (j * w + i) as usize;
+            for (a, b) in [(i + 1, j), (i, j + 1)] {
+                let q = (b * w + a) as usize;
+                if a >= w || b >= nav.depth || nav.cost[k] == 0 || nav.cost[q] == 0 || (nav.floor[k] - nav.floor[q]).abs() >= CLIMB {
+                    continue;
+                }
+                let (from, to) = (nav.center(i, j), nav.center(a, b));
+                let near = decked[k] || decked[q];
+                let mut last = nav.floor[k];
+                let lip = (1..=PARTS).any(|t| {
+                    let p = from.lerp(to, t as f32 / PARTS as f32);
+                    let mut y = level.ground.height(p.x, p.z);
+                    if near {
+                        y = ramps.iter().filter_map(|&(a, b, h)| ramp_top(a, b, h, Vec2::new(p.x, p.z))).filter(|r| (r - last).abs() < CLIMB).fold(y, f32::max);
+                    }
+                    let up = (y - last).abs();
+                    last = y;
+                    up > BODY_STEP
+                });
+                if lip {
+                    lips.extend([k, q]);
+                }
+            }
+        }
+    }
+    for k in lips {
+        nav.cost[k] = 0;
+    }
 }
 
 fn keep_reachable(nav: &mut NavGrid, start: Vec3) {
@@ -130,7 +173,7 @@ fn keep_reachable(nav: &mut NavGrid, start: Vec3) {
                 continue;
             }
             let q = (b as u32 * w + a as u32) as usize;
-            if !seen[q] && nav.cost[q] > 0 && (nav.floor[q] - nav.floor[k]).abs() < 1.05 {
+            if !seen[q] && nav.cost[q] > 0 && (nav.floor[q] - nav.floor[k]).abs() < CLIMB {
                 seen[q] = true;
                 stack.push((a as u32, b as u32));
             }

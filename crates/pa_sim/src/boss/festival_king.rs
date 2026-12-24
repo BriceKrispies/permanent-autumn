@@ -2,10 +2,11 @@
 
 use pa_world::RegionId;
 
-use super::{BossDef, BossId, BossPhase};
+use super::{Arena, BossDef, BossId, BossPhase, Combo, Entrance, Step, WeakPoint};
 use crate::enemy::{AttackDef, Behaviour, EnemyDef, EnemyKind, GroundHazard, Pattern};
 use crate::events::Flavour;
 use crate::field::FieldKind;
+use crate::items::ItemId;
 use crate::projectile::ProjectileKind;
 use crate::status::{StatusHit, StatusKind};
 
@@ -23,7 +24,14 @@ pub static DEF: BossDef = BossDef {
     region: RegionId::Bellweather,
     title: "The Festival King",
     body: EnemyKind::FestivalKing,
-    introduction: 2.8,
+    epithet: "Lord of the last dance",
+    introduction: 5.5,
+    entrance: Entrance {
+        from: 0.45,
+        to: 0.45,
+        drop: 14.0,
+        hint: "The lanterns are lighting: make room for the dance",
+    },
     transition: 2.0,
     phases: &[
         BossPhase {
@@ -31,28 +39,120 @@ pub static DEF: BossDef = BossDef {
             from_health: 1.0,
             moves: &[LASH, STAMP, CONFETTI],
             extra_moves: &[TRUMPET],
+            plan: &[
+                Combo {
+                    steps: &[
+                        Step::Do(LASH),
+                        Step::Do(LASH),
+                        Step::Do(STAMP),
+                        Step::Open(2.2),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(CONFETTI), Step::Do(STAMP), Step::Open(2.2)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(LASH), Step::Rest(0.8), Step::Do(CONFETTI)],
+                    weight: 0.6,
+                },
+            ],
+            arena: &[Arena::Dance { beat: 3.2 }],
+            line: "Take your places for the parade!",
+            hint: "Dance: leave the lit tiles before the beat",
         },
         BossPhase {
             name: "Masquerade",
             from_health: 0.66,
             moves: &[LASH, STAMP, CONFETTI, TRUMPET, DANCERS],
             extra_moves: &[FIREWORKS],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(TRUMPET), Step::Open(2.6)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(DANCERS), Step::Do(CONFETTI), Step::Rest(1.0)],
+                    weight: 0.6,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(LASH),
+                        Step::Do(STAMP),
+                        Step::Do(TRUMPET),
+                        Step::Open(2.6),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(CONFETTI), Step::Do(STAMP), Step::Open(2.2)],
+                    weight: 0.8,
+                },
+            ],
+            arena: &[Arena::Fireworks {
+                every: 5.0,
+                count: 5,
+            }],
+            line: "Masks on. Let the sky dance too.",
+            hint: "Walk away from the rocket marks; strike after the trumpet charge",
         },
         BossPhase {
             name: "Last bell",
             from_health: 0.33,
             moves: &[LASH, STAMP, BANNER, FIREWORKS, BELL],
             extra_moves: &[TRUMPET],
+            plan: &[
+                Combo {
+                    steps: &[Step::Do(BELL), Step::Open(3.0)],
+                    weight: 1.2,
+                },
+                Combo {
+                    steps: &[Step::Do(BANNER), Step::Open(2.8)],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[
+                        Step::Do(LASH),
+                        Step::Do(LASH),
+                        Step::Do(BELL),
+                        Step::Open(3.0),
+                    ],
+                    weight: 1.0,
+                },
+                Combo {
+                    steps: &[Step::Do(FIREWORKS), Step::Do(STAMP), Step::Open(2.2)],
+                    weight: 0.8,
+                },
+            ],
+            arena: &[
+                Arena::Dance { beat: 2.8 },
+                Arena::Fireworks {
+                    every: 9.0,
+                    count: 4,
+                },
+            ],
+            line: "One more round, before the bell.",
+            hint: "Keep to the beat and jump the bell's ring; strike when it has tolled",
         },
     ],
-    coins: 40,
+    weak_point: WeakPoint {
+        name: "the cracked bell",
+        height: 0.5,
+        hint: "The bell in its ribs swings free: strike it",
+    },
+    unravel: 4.5,
+    farewell: "The music is running down",
+    trophy: ItemId(401),
+    par: 100.0,
+    coins: 60,
 };
 
 pub static BODY: EnemyDef = EnemyDef {
     kind: EnemyKind::FestivalKing,
     name: "The Festival King",
     description: "A crowned effigy of masks, ribbons and drums that has not stopped dancing since the harvest fair. Its masks come down to dance with you.",
-    health: 2300.0,
+    health: 2070.0,
     damage: 16.0,
     speed: 4.0,
     turn: 2.6,
@@ -88,7 +188,7 @@ pub static BODY: EnemyDef = EnemyDef {
             pattern: Pattern::Slam {
                 radius: 3.0,
                 ahead: 2.0,
-                ring: Some((7.0, 14.0)),
+                ring: Some((14.0, 17.0)),
             },
             damage: 1.2,
             weight: 0.8,
@@ -130,7 +230,7 @@ pub static BODY: EnemyDef = EnemyDef {
         },
         AttackDef {
             name: "Trumpet charge",
-            range: (8.0, 30.0),
+            range: (8.0, 19.0),
             anticipation: 1.0,
             commit: 0.35,
             release: 0.9,
@@ -196,7 +296,7 @@ pub static BODY: EnemyDef = EnemyDef {
             pattern: Pattern::Slam {
                 radius: 4.0,
                 ahead: 0.0,
-                ring: Some((6.0, 16.0)),
+                ring: Some((14.0, 20.0)),
             },
             damage: 1.3,
             ..AttackDef::NEW

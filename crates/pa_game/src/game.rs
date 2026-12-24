@@ -12,9 +12,13 @@ use pa_render::{
     Camera, Renderer, Scene,
     ui::{Rect, UiBatch},
 };
-use pa_sim::{Command, DT, Input, RunConfig, RunPhase, Sim, SimEvent, items};
+use pa_sim::input::{LOOK_PER_COUNT, Stance};
+use pa_sim::{Command, DT, Input, RunConfig, RunPhase, Sim, SimEvent, Skill, items};
 use pa_world::{RegionId, stage_level};
-use std::f32::consts::FRAC_PI_2;
+
+/// Seconds the cards of all skills stay as a character's first run begins, and the uses of an ability that explain it.
+const FIRST_CARDS: f32 = 9.0;
+const LESSONS: u32 = 3;
 
 /// Requests to whoever owns the window.
 #[derive(Default)]
@@ -33,8 +37,8 @@ pub struct Game {
     pub sounds: Sounds,
     /// Screens to return to and where the focus stood on them.
     back: Vec<(Screen, (Option<Rect>, f32))>,
-    yaw: f32,
-    pitch: f32,
+    pub(crate) yaw: f32,
+    pub(crate) pitch: f32,
     lag: f32,
     sprint: bool,
     since_save: f32,
@@ -42,6 +46,7 @@ pub struct Game {
     ended: f32,
     /// A key press meant for the menu must not reach the fight.
     swallow: bool,
+    pub dev: crate::dev::Dev,
 }
 
 fn backdrop(r: &mut Renderer) -> Session {
@@ -83,8 +88,11 @@ impl Game {
             since_save: 0.0,
             ended: 0.0,
             swallow: false,
+            dev: crate::dev::Dev::new(),
         };
         g.choices.can_resume = profile::has_run();
+        let info = g.renderer.gpu.adapter.get_info();
+        g.choices.renderer = format!("{} ({:?})", info.name, info.backend);
         g.apply();
         g
     }
@@ -99,12 +107,15 @@ impl Game {
             bob: s.bob,
             shake: s.shake * s.hit_feedback.max(0.2),
             reduced_motion: s.reduced_motion,
+            flashes: s.flashes,
+            high_contrast: s.high_contrast,
         };
         self.session.fx.density = s.quality.particles;
+        self.session.fx.calm = !s.flashes;
         self.sounds.settings(s);
     }
 
-    fn enter(&mut self, session: Session) {
+    pub(crate) fn enter(&mut self, session: Session) {
         self.yaw = session.sim.state.player.yaw;
         self.pitch = session.sim.state.player.pitch;
         self.session = session;
@@ -122,14 +133,32 @@ impl Game {
         if config.seed == 0 {
             config.seed = chance_seed();
         }
+        self.settle_saved_run();
+        self.profile.legacy.begin();
+        config.legacy = self.profile.legacy.clone();
+        self.profile.save();
         let level = stage_level(config.seed, 0);
         let s = Session::new(config, level, &mut self.renderer);
         profile::save_run(&s.sim);
         self.enter(s);
+        let hero = format!("{:?}", self.session.sim.state.config.character);
+        if self.profile.walked.insert(hero) {
+            self.session.cues.cards = FIRST_CARDS;
+            self.profile.save();
+        }
+    }
+
+    /// A run still saved when another begins is given up: the orchard counts it, and it cannot be resumed after.
+    fn settle_saved_run(&mut self) {
+        if let Some(old) = profile::load_run() {
+            profile::discard_run();
+            self.profile.orchard_ends(&old.state);
+            self.profile.save();
+        }
     }
 
     /// The simulation without its presentation; the backdrop takes its place.
-    fn take_sim(&mut self) -> Sim {
+    pub(crate) fn take_sim(&mut self) -> Sim {
         let empty = Sim::new(
             self.session.sim.state.config.clone(),
             pa_world::Level::sandbox(8.0),
@@ -148,7 +177,9 @@ impl Game {
     }
 
     pub fn playing(&self) -> bool {
-        self.screen == Screen::Play && self.session.sim.pending_choice().is_none()
+        self.screen == Screen::Play
+            && self.session.sim.pending_choice().is_none()
+            && !self.dev.typing
     }
 
     fn leave(&mut self) {
@@ -161,7 +192,7 @@ impl Game {
         self.apply();
     }
 
-    fn answer(&mut self, ask: Ask, wants: &mut Wants) {
+    pub(crate) fn answer(&mut self, ask: Ask, wants: &mut Wants) {
         match ask {
             Ask::Go(s) => self.go(s),
             Ask::Back => {
@@ -211,7 +242,7 @@ impl Game {
     }
 
     /// Carries out a menu decision as one tick of the simulation.
-    fn command(&mut self, c: Command) {
+    pub(crate) fn command(&mut self, c: Command) {
         let input = Input {
             yaw: self.yaw,
             pitch: self.pitch,
@@ -224,8 +255,13 @@ impl Game {
 
     /// Books the run and shows how it went.
     fn conclude(&mut self) {
-        self.choices.summary = Some(self.profile.finish(&self.session.sim));
+        let grew = self.profile.orchard_ends(&self.session.sim.state);
         profile::discard_run();
+        let (record, mut news) = self.profile.finish(&self.session.sim);
+        if let Some(line) = pa_sim::legacy::line(&self.profile.legacy, grew) {
+            news.insert(0, line);
+        }
+        self.choices.summary = Some((record, news));
         self.choices.in_run = false;
         self.screen = Screen::Summary;
         self.back.clear();
@@ -237,13 +273,31 @@ impl Game {
     fn watch(&mut self) {
         self.sounds.tick(&self.session);
         let mut open = None;
+        let mut orchard = false;
         for e in &self.session.sim.events {
             match e {
+                SimEvent::SeedFound { .. }
+                | SimEvent::HeirloomPlanted { .. }
+                | SimEvent::HeirloomHarvested { .. }
+                | SimEvent::CaskBanked { .. }
+                | SimEvent::CaskPaid { .. }
+                | SimEvent::GraveFound { .. } => orchard = true,
                 SimEvent::MerchantOpened { .. } => open = Some(Screen::Merchant),
                 SimEvent::RecyclerOpened { .. } => open = Some(Screen::Recycler),
                 SimEvent::ItemGained { item, .. } => self.profile.found(*item),
+                SimEvent::SkillReleased {
+                    skill, echo: false, ..
+                } => {
+                    let name = self.session.sim.character().skill(*skill).name;
+                    if self.profile.used(name) <= LESSONS && *skill != Skill::Primary {
+                        self.session.cues.lesson = Some((*skill, 0.0));
+                    }
+                }
                 _ => {}
             }
+        }
+        if orchard {
+            self.profile.orchard_keeps(&self.session.sim);
         }
         if let Some(s) = open {
             self.go(s);
@@ -254,40 +308,51 @@ impl Game {
         let s = self.profile.settings.clone();
         let b = &s.bindings;
         let flip = if s.invert_y { -1.0 } else { 1.0 };
-        let look = d.motion * 0.0011 * s.sensitivity
+        let look = d.motion * LOOK_PER_COUNT * s.sensitivity
             + Vec2::new(d.stick_look.x, -d.stick_look.y)
                 * d.stick_look.length()
                 * 3.4
                 * s.pad_sensitivity
                 * dt;
-        self.yaw = (self.yaw - look.x).rem_euclid(std::f32::consts::TAU);
-        self.pitch = (self.pitch - look.y * flip).clamp(-FRAC_PI_2 + 0.02, FRAC_PI_2 - 0.02);
-        if s.sprint_toggle {
-            if d.hit(b, Act::Sprint) {
-                self.sprint = !self.sprint;
-            }
-        } else {
-            self.sprint = d.down(b, Act::Sprint);
-        }
-        let mut input = d.sim_input(b, self.yaw, self.pitch, self.sprint);
-        if s.sprint_toggle && input.move_axis.length() < 0.1 {
-            self.sprint = false;
-        }
+        let mut view = Stance {
+            yaw: self.yaw,
+            pitch: self.pitch,
+            sprint: self.sprint,
+        };
+        let hands = d.manual(b, Vec2::new(look.x, look.y * flip), s.sprint_toggle);
+        let mut input = view.apply(&hands);
+        (self.yaw, self.pitch, self.sprint) = (view.yaw, view.pitch, view.sprint);
         if self.swallow {
             input.buttons = Default::default();
             self.swallow = d.held.contains("Mouse1")
                 || d.held.contains("Space")
                 || d.held.contains("PadSouth");
         }
+        let cues = &mut self.session.cues;
+        cues.explain = d.down(b, Act::Explain);
+        if d.hit(b, Act::Explain) {
+            cues.cards = 0.0;
+        }
         self.lag = (self.lag + dt).min(0.1);
+        let started = web_time::Instant::now();
+        let mut ran = false;
         while self.lag >= DT {
             self.lag -= DT;
-            self.session.tick(&input, &self.renderer.library);
+            ran = true;
+            let (mut yaw, mut pitch) = (self.yaw, self.pitch);
+            let step = self
+                .dev
+                .prepare(&mut self.session.sim, input, &mut yaw, &mut pitch);
+            (self.yaw, self.pitch) = (yaw, pitch);
+            self.session.tick(&step, &self.renderer.library);
             self.watch();
             if self.screen != Screen::Play || self.session.sim.pending_choice().is_some() {
                 self.lag = 0.0;
                 break;
             }
+        }
+        if ran {
+            self.dev.sim_ms = started.elapsed().as_secs_f32() * 1000.0;
         }
         if self.session.sim.state.tick.is_multiple_of(60) {
             for a in crate::achievements::earned(&mut self.profile, Some(&self.session.sim)) {
@@ -350,6 +415,21 @@ impl Game {
         size: (u32, u32),
     ) -> Wants {
         let mut wants = Wants::default();
+        self.dev.record(dt);
+        let typing = self.dev.typing;
+        let lines = self.dev.input(d);
+        self.dev_lines(lines);
+        self.dev_auto(dt);
+        let blank;
+        let d = if typing || self.dev.typing {
+            blank = Devices {
+                pointer: d.pointer,
+                ..Default::default()
+            };
+            &blank
+        } else {
+            d
+        };
         let was_play = self.screen == Screen::Play;
         if self.choices.waiting.is_some()
             && let Some(name) = d.pressed.first()
@@ -367,9 +447,11 @@ impl Game {
             self.swallow = true;
         }
         if self.playing() {
-            self.play(dt, d);
+            let pace = self.dev.pace(dt);
+            self.play(pace, d);
         }
         let live = self.playing();
+        self.session.cues.explain &= live;
         let lib = &self.renderer.library;
         let alpha = if live { self.lag / DT } else { 1.0 };
         let mut frame = self.session.frame(
@@ -386,6 +468,7 @@ impl Game {
         if !self.choices.in_run && self.screen != Screen::Summary {
             frame.camera = self.title_camera();
         }
+        let stats = self.renderer.stats;
         let mut ui = UiBatch::default();
         let scale = self.profile.settings.ui_scale;
         let mut pen = Pen::new(
@@ -395,10 +478,11 @@ impl Game {
             size,
             scale,
         );
+        pen.plated = self.profile.settings.high_contrast;
         if self.choices.in_run && matches!(self.screen, Screen::Play | Screen::Merchant) {
             let pad = usize::from(d.pad);
             let b = &self.profile.settings.bindings;
-            let name = |a| label(&b[&a][pad]);
+            let name = |a| b.get(&a).map_or_else(String::new, |k| label(&k[pad]));
             let keys = KeyNames {
                 abilities: [
                     Act::AbilityQ,
@@ -407,6 +491,8 @@ impl Game {
                     Act::AbilityR,
                 ]
                 .map(name),
+                primary: name(Act::Primary),
+                secondary: name(Act::Secondary),
                 interact: name(Act::Interact),
             };
             if !self.profile.settings.damage_numbers {
@@ -445,6 +531,8 @@ impl Game {
                 )
             };
         }
+        self.dev
+            .draw(&mut pen, &self.session, &frame.camera, &stats);
         self.sounds.interface(&std::mem::take(&mut self.ui.sounds));
         let mood = match self.screen {
             Screen::Summary if self.choices.summary.as_ref().is_some_and(|r| r.0.won) => {

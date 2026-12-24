@@ -148,6 +148,108 @@ fn every_skill_of_every_character_leaves_an_observable_effect() {
     }
 }
 
+/// Something the player sees come of a press.
+fn shows(e: &SimEvent) -> bool {
+    matches!(
+        e,
+        SimEvent::FieldSpawned { .. }
+            | SimEvent::ProjectileSpawned { .. }
+            | SimEvent::AllySpawned { .. }
+            | SimEvent::Dashed { .. }
+            | SimEvent::MeleeSwing { .. }
+    )
+}
+
+#[test]
+fn every_skill_shows_itself_on_empty_ground() {
+    for character in CharacterId::ALL {
+        for skill in Skill::ALL {
+            let mut sim = alone_as(character);
+            wait(&mut sim, 0.5);
+            refill(&mut sim);
+            let mut seen = Vec::new();
+            fire(&mut sim, skill, &mut seen);
+            collect(&mut sim, &Input::default(), 0.6, &mut seen);
+            let name = sim.character().skill(skill).name;
+            assert!(
+                seen.iter().any(shows),
+                "{character:?}'s {name} shows nothing with nobody around"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_skill_is_told_in_one_plain_sentence() {
+    for c in CharacterId::ALL {
+        let def = c.def();
+        let skills = Skill::ALL.map(|s| (def.skill(s).name, def.skill(s).sentence));
+        for (name, sentence) in skills
+            .into_iter()
+            .chain([(def.passive.name, def.passive.sentence)])
+        {
+            let words: Vec<_> = sentence.split_whitespace().collect();
+            assert!(
+                (4..=14).contains(&words.len()) && sentence.matches('.').count() == 1,
+                "{name}: {sentence}"
+            );
+            assert!(
+                !words.iter().any(|w| ["if", "while"].contains(w)),
+                "{name} needs a condition: {sentence}"
+            );
+        }
+    }
+}
+
+#[test]
+fn harvest_moon_rains_and_bursts_by_itself_and_leaves_nothing() {
+    let mut sim = alone();
+    wait(&mut sim, 0.5);
+    let own = |s: &Sim| {
+        s.state
+            .projectiles
+            .iter()
+            .filter(|(_, p)| p.side == pa_sim::events::Side::Player)
+            .count()
+    };
+    // One seed planted beforehand joins the first beat.
+    let down = |buttons| Input {
+        pitch: -0.6,
+        ..press(buttons)
+    };
+    run(&mut sim, &down(Buttons::PRIMARY), 0.1, |_| {});
+    run(&mut sim, &down(Buttons::NONE), 1.5, |_| {});
+    let before = own(&sim);
+    assert!(before > 0, "no seed was planted");
+    let (mut bursts, mut most, mut quiet, mut longest) = (0, 0, 0, 0);
+    let mut see = |s: &Sim| {
+        let n = count(s, |e| matches!(e, SimEvent::Explosion { .. }));
+        bursts += n;
+        most = most.max(own(s));
+        quiet = if n > 0 { 0 } else { quiet + 1 };
+        longest = longest.max(quiet);
+    };
+    run(&mut sim, &press(Buttons::ABILITY_R), 0.1, &mut see);
+    run(&mut sim, &Input::default(), 9.4, &mut see);
+    assert!(bursts >= 60, "only {bursts} seeds burst under the moon");
+    assert!(longest <= seconds(1.2), "{longest} ticks without a burst");
+    assert!(most <= 20 + before, "{most} seeds at once");
+    wait(&mut sim, 0.6);
+    assert_eq!(own(&sim), 0, "seeds outlived the moon");
+    assert_eq!(sim.state.fields.len(), 0, "the ring outlived the moon");
+}
+
+#[test]
+fn thorn_ring_holds_a_foe_outside() {
+    let mut sim = alone();
+    let foe = dummies(&mut sim, [Vec3::new(0.0, 0.0, -2.0)])[0];
+    refill(&mut sim);
+    sim.step(&press(Buttons::ABILITY_E));
+    wait(&mut sim, 3.0);
+    let gap = sim.state.enemies.get(foe).unwrap().pos.length();
+    assert!(gap > 3.3, "a foe stands {gap} m away, inside the thorns");
+}
+
 /// A crowd in a ring around the player, close enough for a scythe and far enough for a shot to fly.
 fn gather_foes(sim: &mut Sim) {
     let me = sim.state.player.pos;

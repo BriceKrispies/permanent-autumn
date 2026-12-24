@@ -18,6 +18,7 @@ const CASCADES: usize = 4;
 const CASCADE_FAR: [f32; CASCADES] = [13.0, 36.0, 96.0, 240.0];
 const VIEW_STRIDE: u64 = 256;
 const FIRST_PERSON: f32 = 1.0;
+const RIM: f32 = 2.0;
 const MAX_JOINTS: usize = 8192;
 const MAX_PARTICLES: usize = 24_000;
 const WORLD_DEPTH: f32 = 0.9;
@@ -505,8 +506,8 @@ impl Renderer {
                 palette.extend_from_slice(&d.joints);
                 (palette.len() - d.joints.len()) as f32
             };
-            let Dynamic { transform, tint, dissolve, flash, first_person, .. } = *d;
-            extra.push(Instance::new(transform, tint, dissolve, joint, 0.0, flash, if first_person { FIRST_PERSON } else { 0.0 }));
+            let Dynamic { transform, tint, dissolve, flash, first_person, rim, .. } = *d;
+            extra.push(Instance::new(transform, tint, dissolve, joint, 0.0, flash, if first_person { FIRST_PERSON } else { 0.0 } + if rim { RIM } else { 0.0 }));
             let grow = if d.joints.is_empty() { 1.0 } else { 1.5 };
             let s = transform.x_axis.truncate().length().max(transform.y_axis.truncate().length());
             bounds.push(Bounds { center: transform.transform_point3(mesh.center), radius: mesh.radius * s * grow, mesh: d.mesh as u32, thin: 0.0, first_person, shadow: d.shadow && !first_person });

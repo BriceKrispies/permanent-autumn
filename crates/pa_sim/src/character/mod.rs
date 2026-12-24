@@ -62,7 +62,10 @@ pub enum Skill {
 #[derive(Clone, Copy, Debug)]
 pub struct SkillDef {
     pub name: &'static str,
-    pub description: &'static str,
+    /// What happens on the press, in one plain sentence of at most 14 words.
+    pub sentence: &'static str,
+    /// The figures behind the sentence.
+    pub numbers: &'static str,
     /// Seconds before the effect, of the effect, and before the next basic attack.
     pub anticipation: f32,
     pub release: f32,
@@ -75,6 +78,14 @@ pub struct SkillDef {
     pub ammo: u32,
     /// Seconds the button is held to draw fully; 0 for a skill that fires on the press.
     pub charge: f32,
+}
+
+/// What a character does without a press.
+#[derive(Clone, Copy, Debug)]
+pub struct PassiveDef {
+    pub name: &'static str,
+    pub sentence: &'static str,
+    pub numbers: &'static str,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -122,7 +133,7 @@ pub struct CharacterDef {
     pub id: CharacterId,
     pub name: &'static str,
     pub description: &'static str,
-    pub passive: (&'static str, &'static str),
+    pub passive: PassiveDef,
     pub health: f32,
     pub damage: f32,
     pub armour: f32,
@@ -162,10 +173,19 @@ pub trait Kit: Sync {
     fn tick(&self, _sim: &mut Sim) {}
     fn dash_ended(&self, _sim: &mut Sim) {}
     fn enemy_killed(&self, _sim: &mut Sim, _pos: Vec3) {}
-    /// A planted seed or bloom of the player's went off.
-    fn plant_burst(&self, _sim: &mut Sim, _pos: Vec3, _generation: u8) {}
     /// A player's shot struck the upper body of an enemy.
     fn precise_hit(&self, _sim: &mut Sim, _target: EntityId) {}
+}
+
+impl Skill {
+    pub const ALL: [Skill; 6] = [
+        Skill::Primary,
+        Skill::Secondary,
+        Skill::Ability(0),
+        Skill::Ability(1),
+        Skill::Ability(2),
+        Skill::Ability(3),
+    ];
 }
 
 impl CharacterDef {

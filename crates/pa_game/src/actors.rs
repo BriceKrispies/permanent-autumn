@@ -4,7 +4,7 @@ use glam::{Mat4, Vec3};
 use pa_asset::{Library, pose::Pose};
 use pa_render::Dynamic;
 use pa_sim::enemy::Enemy;
-use pa_sim::{Action, ActionKind, EntityId, Phase, Sim};
+use pa_sim::{Action, ActionKind, BossId, EntityId, Phase, Sim};
 use std::collections::HashMap;
 
 /// `StrawScarecrow` to `straw_scarecrow`; `Wild Bloom` to `wild_bloom`.
@@ -116,7 +116,12 @@ impl Actors {
         self.corpses.push(Corpse {
             model,
             at,
-            age: 0.0,
+            // A boss has come apart already.
+            age: if BossId::ALL.iter().any(|b| b.def().body == e.kind) {
+                1.05
+            } else {
+                0.0
+            },
             tint: elite_tint(e),
         });
     }
@@ -135,6 +140,7 @@ impl Actors {
         time: f32,
         out: &mut Vec<Dynamic>,
     ) {
+        let boss = sim.state.boss.as_ref();
         for (id, e) in sim.state.enemies.iter() {
             let Some(k) = self.tracks.get_mut(&id) else {
                 continue;
@@ -144,6 +150,24 @@ impl Actors {
             let phase = (id.slot as f32 * 0.61).fract();
             let (want, at) = match e.action.kind {
                 ActionKind::Attack(i) => (format!("attack_{i}"), action_time(&e.action, alpha)),
+                _ if boss.is_some_and(|b| b.enemy == id && b.script.dying > 0) => {
+                    let own = mesh.clip("unravel").is_some();
+                    (
+                        if own { "unravel" } else { "death" }.into(),
+                        e.action.fraction(),
+                    )
+                }
+                ActionKind::Rise if boss.is_some_and(|b| b.enemy == id) => {
+                    // The Stag walks in; the others have an entrance of their own or rise.
+                    let walks = boss.is_some_and(|b| b.boss == BossId::HollowStag);
+                    if mesh.clip("entrance").is_some() {
+                        ("entrance".into(), e.action.fraction())
+                    } else if walks {
+                        ("walk".into(), 0.0)
+                    } else {
+                        ("rise".into(), e.action.fraction())
+                    }
+                }
                 ActionKind::Rise => ("rise".into(), e.action.fraction()),
                 ActionKind::Stagger => ("stagger".into(), e.action.fraction()),
                 ActionKind::Transform => ("transform".into(), e.action.fraction()),
@@ -204,7 +228,12 @@ impl Actors {
             if e.statuses.frozen() {
                 d.tint *= Vec3::new(0.6, 0.85, 1.25);
             }
-            d.flash = (e.hurt_flash as f32 / 6.0).min(1.0) * 0.38;
+            if boss.is_some_and(|b| b.enemy == id && b.script.dying > 0) {
+                d.dissolve = (e.action.fraction() - 0.5).max(0.0) * 1.3;
+            }
+            // A boss is hit all the time and must not fade to white under it.
+            let most = if e.def().boss { 0.10 } else { 0.38 };
+            d.flash = (e.hurt_flash as f32 / 6.0).min(1.0) * most;
             out.push(d);
         }
         for c in &mut self.corpses {

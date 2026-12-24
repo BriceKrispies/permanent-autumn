@@ -137,6 +137,8 @@ struct Ground {
     links: Vec<Link>,
     pave: Vec<Pave>,
     masses: Vec<Mass>,
+    /// Footbridges between free pillars: position, yaw, deck height.
+    spans: Vec<(Vec2, f32, f32)>,
     /// Where the boss terrace is flat and the inlay lies.
     arena: Vec2,
     /// Points that dressing and treasure keep away from: the start.
@@ -162,6 +164,18 @@ impl Ground {
 
     fn near_link(&self, p: Vec2, d: f32) -> bool {
         self.links.iter().any(|l| l.distance(p) < d) || self.clear.iter().any(|k| k.distance(p) < d)
+    }
+
+    /// The brim's ragged bulge, flattened to a straight edge near every landing so that a stair or bridge always meets
+    /// a clean edge with deck cells over it.
+    fn rag(&self, p: Vec2, s: u32) -> f32 {
+        let near = self
+            .links
+            .iter()
+            .flat_map(|l| l.ends())
+            .map(|e| e.distance(p))
+            .fold(f32::MAX, f32::min);
+        ragged(p, s) * smoothstep(5.0, 11.0, near)
     }
 
     /// Is `p` within `d` of a landing? Parapets stop there.
@@ -215,24 +229,41 @@ fn world(
     forward: Vec2,
 ) -> Ground {
     let mut r = b.rng.fork("masses");
-    let masses = masses(&mut r, &plates, start, forward);
+    let (masses, spans) = masses(&mut r, &plates, start, forward);
+    // Anyone who falls between the terraces is recovered at once: the line lies under the lowest terrace and over the
+    // first strata shelf of every face, so no shelf or pillar top below the brim can strand a player.
+    b.level.kill_height = plates.iter().map(|p| p.h).fold(f32::MAX, f32::min) - 3.0;
     Ground {
         plates,
         links,
         pave,
         masses,
+        spans,
         arena,
         clear: vec![start],
     }
 }
 
 /// Free pillars and ridges out in the cloud, clear of the terraces, kept low across the first view.
-fn masses(r: &mut Rng, plates: &[Plate], start: Vec2, forward: Vec2) -> Vec<Mass> {
+fn masses(
+    r: &mut Rng,
+    plates: &[Plate],
+    start: Vec2,
+    forward: Vec2,
+) -> (Vec<Mass>, Vec<(Vec2, f32, f32)>) {
     let hmax = plates.iter().map(|p| p.h).fold(f32::MIN, f32::max);
     let hmin = plates.iter().map(|p| p.h).fold(f32::MAX, f32::min);
-    let mut out = vec![];
+    let mut out: Vec<Mass> = vec![];
+    let mut spans = vec![];
+    let clear = |m: &Mass| {
+        let spine = [-1.0f32, -0.5, 0.0, 0.5, 1.0].map(|t| m.at(Vec2::new(0.0, m.half.y * t)));
+        !spine.iter().any(|q| {
+            q.abs().max_element() > 156.0
+                || plates.iter().any(|pl| outside(pl, *q) < m.half.x + 14.0)
+        })
+    };
     for _ in 0..600 {
-        if out.len() >= 18 {
+        if out.len() >= 22 {
             break;
         }
         let a = r.range(0.0, TAU);
@@ -248,18 +279,27 @@ fn masses(r: &mut Rng, plates: &[Plate], start: Vec2, forward: Vec2) -> Vec<Mass
             yaw: r.range(0.0, PI),
             top: r.range(hmin - 4.0, hmax + 14.0).max(SEA + 12.0),
         };
-        let spine = [-1.0f32, -0.5, 0.0, 0.5, 1.0].map(|t| m.at(Vec2::new(0.0, half.y * t)));
-        if spine.iter().any(|q| {
-            q.abs().max_element() > 156.0 || plates.iter().any(|pl| outside(pl, *q) < half.x + 14.0)
-        }) {
+        if !clear(&m) {
             continue;
         }
         if (c - start).normalize_or(Vec2::Y).dot(forward) > 0.8 {
             m.top = m.top.min(hmax - 8.0).max(SEA + 12.0);
         }
         out.push(m);
+        // Every third pillar has a twin across a gap of 11 m, joined by a small footbridge.
+        if out.len() % 3 == 1 {
+            let axis = Vec2::new(m.yaw.cos(), m.yaw.sin());
+            let twin = Mass {
+                c: m.c + axis * (2.0 * m.half.x + 11.0),
+                ..m
+            };
+            if clear(&twin) && out.len() < 22 {
+                spans.push((m.c + axis * (m.half.x + 5.5), -m.yaw, m.top + 0.3));
+                out.push(twin);
+            }
+        }
     }
-    out
+    (out, spans)
 }
 
 fn ragged(p: Vec2, s: u32) -> f32 {
@@ -314,6 +354,7 @@ fn ground(b: &mut Builder, g: &Ground) {
     }
     parapets(b, g);
     outcrops(b, g);
+    distant(b, g);
     pines(b, g);
     sea(b);
 }
@@ -325,7 +366,7 @@ fn terrain(b: &mut Builder, g: &Ground) {
         let calm = smoothstep(ARENA - 6.0, ARENA + 4.0, p.distance(g.arena));
         let mut h = FLOOR + fbm(p.x * 0.02, p.y * 0.02, 3, s) * 4.0;
         for pl in &g.plates {
-            let d = outside(pl, p) - ragged(p, s);
+            let d = outside(pl, p) - g.rag(p, s);
             if d < 30.0 {
                 let top = pl.h + fbm(p.x * 0.06, p.y * 0.06, 3, s.wrapping_add(7)) * 0.12 * calm;
                 h = h.max(face(top, d, p, s));
@@ -365,6 +406,17 @@ fn terrain(b: &mut Builder, g: &Ground) {
     // Cliffs are bare rock; every shelf, ledge and pillar top that is flat enough carries clean snow.
     b.paint_where(Surface::Rock, |p, _| {
         1.0 - smoothstep(0.80, 0.92, gr.normal(p.x, p.y).y)
+    });
+    // Strata: horizontal bands of ochre earth and moss that follow the height, so a face never repeats one rock colour.
+    b.paint_where(Surface::Dirt, |p, h| {
+        let wall = 1.0 - smoothstep(0.80, 0.92, gr.normal(p.x, p.y).y);
+        let band = (h * 0.85 + fbm(p.x * 0.05, p.y * 0.05, 2, s.wrapping_add(51)) * 5.0).sin();
+        wall * smoothstep(-0.1, 0.5, band) * 0.85
+    });
+    b.paint_where(Surface::Moss, |p, h| {
+        let wall = 1.0 - smoothstep(0.80, 0.92, gr.normal(p.x, p.y).y);
+        let low = smoothstep(14.0, -4.0, h);
+        wall * low * smoothstep(0.0, 0.5, fbm(p.x * 0.09, p.y * 0.09, 3, s.wrapping_add(53))) * 0.8
     });
     b.paint_where(Surface::Snow, |p, h| {
         if g.edge(p) > -0.2 && h > SEA - 4.0 {
@@ -434,13 +486,72 @@ fn outcrops(b: &mut Builder, g: &Ground) {
                     {
                         continue;
                     }
-                    let at = p + n * (ragged(p, s) - 0.6);
+                    let at = p + n * (g.rag(p, s) - 0.6);
                     let asset = ["ha_outcrop_0", "ha_outcrop_1", "ha_outcrop_2"][b.rng.below(3)];
                     let sc = b.rng.range(0.9, 1.3);
                     b.put_at(asset, Vec3::new(at.x, y, at.y), yaw_to(n), sc, Vec3::ONE);
                 }
             }
         }
+    }
+}
+
+/// The far cliffs: strata outcrops hung in tiers round every free pillar, waterfalls falling into the cloud, small
+/// chapels on the wide tops and footbridges between twin pillars.
+fn distant(b: &mut Builder, g: &Ground) {
+    for (k, m) in g.masses.iter().enumerate() {
+        let reach = m.half.max_element() * 2.0 + 4.0;
+        let rim = |a: f32| {
+            let d = Vec2::new(a.cos(), a.sin());
+            let (mut lo, mut hi) = (0.0f32, reach);
+            for _ in 0..24 {
+                let t = (lo + hi) * 0.5;
+                if m.distance(m.c + d * t) < 0.0 {
+                    lo = t;
+                } else {
+                    hi = t;
+                }
+            }
+            (m.c + d * lo, d)
+        };
+        for i in 0..8 {
+            let (p, out) = rim(i as f32 * TAU / 8.0 + k as f32);
+            for tier in 0..5 {
+                let y = m.top - 0.5 - tier as f32 * 6.4 - (i % 2) as f32 * 3.2;
+                if y < SEA - 3.0 {
+                    break;
+                }
+                let asset = ["ha_outcrop_0", "ha_outcrop_1", "ha_outcrop_2"][b.rng.below(3)];
+                let sc = b.rng.range(0.85, 1.2);
+                let at = p - out * 0.5;
+                b.put_at(asset, Vec3::new(at.x, y, at.y), yaw_to(out), sc, Vec3::ONE);
+            }
+        }
+        if k % 3 == 0 {
+            let (p, out) = rim((-m.c).to_angle());
+            b.put_at(
+                "ha_dec_fall",
+                Vec3::new(p.x + out.x * 0.3, m.top - 0.2, p.y + out.y * 0.3),
+                yaw_to(out),
+                1.0,
+                Vec3::ONE,
+            );
+        }
+        if m.half.min_element() >= 4.5 && k % 2 == 0 {
+            let along = Vec2::new(-m.yaw.sin(), m.yaw.cos());
+            let y = b.height(m.c.x, m.c.y);
+            b.put_at(
+                "ha_dec_chapel",
+                Vec3::new(m.c.x, y, m.c.y),
+                yaw_to(along),
+                1.0,
+                Vec3::ONE,
+            );
+            b.reserve(m.c, 5.0);
+        }
+    }
+    for &(p, yaw, y) in &g.spans {
+        b.put_at("ha_dec_span", Vec3::new(p.x, y, p.y), yaw, 1.0, Vec3::ONE);
     }
 }
 
@@ -454,7 +565,7 @@ fn pines(b: &mut Builder, g: &Ground) {
                 b.rng.range(-1.0, 1.0) * m.half.y * 0.6,
             );
             let p = m.at(l);
-            if m.distance(p) < -1.8 {
+            if m.distance(p) < -1.8 && b.is_free(p, 2.0) {
                 let a = ["conifer_0", "conifer_1", "conifer_2"][b.rng.below(3)];
                 let (yaw, sc) = (b.rng.range(0.0, TAU), b.rng.range(0.8, 1.5));
                 b.put(a, p.x, p.y, yaw, sc);
@@ -549,22 +660,87 @@ fn cloister_ring(b: &mut Builder, half: f32) {
     cloister(b, Vec2::new(-half, 0.0), Vec2::Y, FRAC_PI_2, &t);
 }
 
-/// A seasonal dial: an objective with its statue behind it, seen from the start. The site stands in front of the dial,
-/// outside its collider, on the side the player comes from.
+/// A seasonal dial: an objective on a stepped plinth with its statue behind it, seen from the start, set in a small
+/// garden of its season. The site stands in front of the dial, outside its collider, on the side the player comes from.
 fn dial(b: &mut Builder, at: Vec2, start: Vec2, season: usize, tint: Vec3, name: &str) {
     let y = b.height(at.x, at.y);
     b.put_at("ha_dial", Vec3::new(at.x, y, at.y), 0.0, 1.0, tint);
     let to_start = (start - at).normalize_or(Vec2::Y);
     let site = at + to_start * 2.2;
+    b.reserve(site, 2.4);
     b.site(SiteKind::Objective, site.x, site.y, 0.0, name);
     b.landmark(name, "objective", at.x, at.y);
     statue(b, season, at - to_start * 5.5, start);
     b.encounter(at.x, at.y, 9.0);
+    // Local frame: `u` runs toward the start, `w` across it.
+    let at_uw = |u: f32, w: f32| at + to_start * u + to_start.perp() * w;
+    // (asset, u, w, faces the dial)
+    let garden: &[(&str, f32, f32, bool)] = match season {
+        0 => &[
+            ("ha_dec_fountain_0", -2.5, -7.0, false),
+            ("ha_dec_blossom", -2.5, 7.0, false),
+            ("ha_dec_blossom", 6.0, -4.8, false),
+            ("ha_dec_blossom", 6.0, 4.8, false),
+        ],
+        1 => &[
+            ("ha_dec_wheat", 0.0, -6.5, false),
+            ("ha_dec_wheat", 4.5, -6.5, false),
+            ("ha_dec_canopy", -2.5, 7.0, false),
+            ("ha_dec_wheat", 6.5, 5.0, false),
+        ],
+        2 => &[
+            ("ha_maple_2", -3.0, -7.5, false),
+            ("ha_maple_0", -3.0, 7.5, false),
+            ("ha_dec_press", 3.5, -6.5, false),
+            ("ha_maple_1", 6.5, 5.5, false),
+        ],
+        _ => &[
+            ("ha_dec_fountain_1", -2.5, -7.0, false),
+            ("ha_dec_bare", -2.5, 7.0, false),
+            ("ha_dec_bare", 6.0, -4.8, false),
+            ("ha_dec_bare", 6.0, 4.8, false),
+        ],
+    };
+    for &(asset, u, w, _) in garden {
+        let p = at_uw(u, w);
+        if b.is_free(p, 2.2) {
+            let yaw = if asset == "ha_dec_wheat" {
+                yaw_to(to_start)
+            } else {
+                b.rng.range(0.0, TAU)
+            };
+            b.put(asset, p.x, p.y, yaw, 1.0);
+        }
+    }
+    // Benches either side facing the dial, book stands, cover walls across the approach and prayer flags.
+    for w in [-3.6f32, 3.6] {
+        let p = at_uw(-1.2, w);
+        if b.is_free(p, 1.4) {
+            b.put("ha_dec_bench", p.x, p.y, yaw_to(at - p), 1.0);
+        }
+    }
+    for w in [-4.4f32, 4.4] {
+        let p = at_uw(2.5, w);
+        if b.is_free(p, 0.9) {
+            b.put("ha_dec_lectern", p.x, p.y, yaw_to(at - p), 1.0);
+        }
+    }
+    for w in [-8.5f32, 8.5] {
+        let p = at_uw(3.5, w);
+        if b.is_free(p, 2.4) {
+            b.put("ha_dec_wall", p.x, p.y, yaw_to(to_start), 1.0);
+        }
+        let q = at_uw(-4.0, w * 0.9);
+        if b.is_free(q, 1.0) {
+            b.put("ha_standard", q.x, q.y, 0.0, 1.0);
+        }
+    }
 }
 
 /// A gatehouse that is also the way out: the exit site stands in the middle of its passage.
 fn exit_gate(b: &mut Builder, at: Vec2, yaw: f32) {
     building(b, GATE, at, yaw, 1.0, "Valley gate", "house");
+    b.reserve(at, 2.4);
     b.site(SiteKind::Exit, at.x, at.y, 0.0, "Stair to the valley");
 }
 
@@ -578,19 +754,17 @@ fn courtyard(b: &mut Builder) -> (Vec2, f32) {
     let mut plates = vec![
         plate(0.0, 0.0, 24.0, 24.0, TOP),
         plate(0.0, -55.0, 20.0, 17.0, TOP),
-        plate(0.0, 56.0, 20.0, 18.0, TOP),
+        plate(0.0, 56.0, 20.0, 18.0, BASE),
         plate(50.0, 0.0, 12.0, 16.0, TOP),
         plate(-50.0, 0.0, 12.0, 16.0, TOP),
     ];
-    let mut links: Vec<Link> = [
-        (0.0, -31.0, FRAC_PI_2),
-        (0.0, 31.0, FRAC_PI_2),
-        (31.0, 0.0, 0.0),
-        (-31.0, 0.0, 0.0),
-    ]
-    .iter()
-    .map(|&(x, z, yaw)| Link::new(SHORT, x, z, TOP, yaw))
-    .collect();
+    // The south court and its corners lie 4 m below the arena: a broad stair climbs from the gate to the orrery.
+    let mut links: Vec<Link> = vec![Link::new(STAIR, 0.0, 31.0, BASE, FRAC_PI_2)];
+    links.extend(
+        [(0.0, -31.0, FRAC_PI_2), (31.0, 0.0, 0.0), (-31.0, 0.0, 0.0)]
+            .iter()
+            .map(|&(x, z, yaw)| Link::new(SHORT, x, z, TOP, yaw)),
+    );
     let mut pave = vec![
         Pave::Rect(Vec2::ZERO, Vec2::splat(23.5)),
         Pave::Rect(Vec2::new(0.0, -52.0), Vec2::new(14.0, 14.0)),
@@ -599,9 +773,15 @@ fn courtyard(b: &mut Builder) -> (Vec2, f32) {
         Pave::Rect(Vec2::new(-50.0, 0.0), Vec2::new(7.0, 10.0)),
     ];
     for (sx, sz) in corners {
-        plates.push(plate(46.0 * sx, 44.0 * sz, 12.0, 14.0, TOP));
-        links.push(Link::new(SHORT, 27.0 * sx, 48.0 * sz, TOP, 0.0));
-        links.push(Link::new(SHORT, 48.0 * sx, 23.0 * sz, TOP, FRAC_PI_2));
+        if sz > 0.0 {
+            plates.push(plate(46.0 * sx, 44.0 * sz, 12.0, 14.0, BASE));
+            links.push(Link::new(SHORT, 27.0 * sx, 48.0 * sz, BASE, 0.0));
+            links.push(Link::new(STAIR, 48.0 * sx, 23.0 * sz, BASE, FRAC_PI_2));
+        } else {
+            plates.push(plate(46.0 * sx, 44.0 * sz, 12.0, 14.0, TOP));
+            links.push(Link::new(SHORT, 27.0 * sx, 48.0 * sz, TOP, 0.0));
+            links.push(Link::new(SHORT, 48.0 * sx, 23.0 * sz, TOP, FRAC_PI_2));
+        }
         pave.push(Pave::Rect(
             Vec2::new(46.0 * sx, 44.0 * sz),
             Vec2::new(7.0, 9.0),
@@ -1062,6 +1242,15 @@ fn facing(b: &mut Builder) -> (Vec2, f32) {
 /// Merchant, boss gate, treasure and the dressing of the terraces.
 fn tail(b: &mut Builder, g: &Ground, merchant: Vec2) {
     let arena = g.arena;
+    // The table goes at the nearest open spot to the suggestion, so that nothing set down earlier can sit on it.
+    let merchant = (0..60)
+        .map(|k| {
+            let (r, a) = (k as f32 * 0.35, k as f32 * 2.4);
+            merchant + Vec2::new(a.cos(), a.sin()) * r
+        })
+        .find(|&p| g.edge(p) < -3.0 && b.is_free(p, 2.4) && !g.near_link(p, 5.0))
+        .unwrap_or(merchant);
+    b.reserve(merchant, 2.4);
     b.site(
         SiteKind::Merchant,
         merchant.x,

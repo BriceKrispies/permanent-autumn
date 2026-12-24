@@ -143,11 +143,16 @@ fn a_region_is_played_from_arrival_to_exit() {
         "the gate stayed shut"
     );
     let boss = sim.state.boss.expect("a boss fight").enemy;
-    let (mut phases, mut time) = (0, 0);
+    let (mut phases, mut time, mut gifts) = (0, 0, 1);
     while sim.state.phase == RunPhase::Boss {
         let input = fighter.input(&sim, boss);
         sim.step(&input);
         phases += count(&sim, |e| matches!(e, SimEvent::BossPhase { .. }));
+        // A fight in good time or without a scratch earns a second gift.
+        gifts += count(
+            &sim,
+            |e| matches!(e, SimEvent::BossRewarded { unhurt, swift, .. } if *unhurt || *swift),
+        );
         time += 1;
         let left = sim.state.enemies.get(boss).map(|e| e.health);
         assert!(
@@ -173,6 +178,9 @@ fn a_region_is_played_from_arrival_to_exit() {
     let before = sim.state.player.count_of(choice.options[1]);
     command(&mut sim, Command::ChooseItem(1));
     assert_eq!(sim.state.player.count_of(choice.options[1]), before + 1);
+    if gifts == 2 {
+        command(&mut sim, Command::ChooseItem(0));
+    }
     assert!(sim.pending_choice().is_none());
 
     reach(&mut sim, 4);
@@ -264,6 +272,10 @@ fn every_boss_can_be_defeated() {
     for boss_id in BossId::ALL {
         let def = boss_id.def();
         let mut sim = quiet(level_in(def.region));
+        // A little of what the road there yields.
+        for (name, n) in [("Golden Apple", 3), ("Honeycomb", 2), ("Acorn", 2)] {
+            give(&mut sim, name, n);
+        }
         sim.start_boss().unwrap();
         let boss = sim.state.boss.expect("a boss fight").enemy;
         let mut fighter = Fighter::default();
@@ -339,6 +351,13 @@ fn coins_health_and_items_can_be_traded() {
     let stock = sim.state.sites[1].stock.clone();
     assert_eq!(stock.len(), 5);
     let coins = sim.state.player.coins;
+    // Whoever slides a step past the tinker while the wares open is still served.
+    let away = flat(sim.state.player.pos - at(&sim, 1)).normalize_or(glam::Vec3::X);
+    sim.state.player.pos = at(&sim, 1) + away * 3.3;
+    assert!(
+        sim.interaction().is_none_or(|i| i.site != 1),
+        "still within reach"
+    );
     command(&mut sim, Command::Buy(4));
     command(&mut sim, Command::Buy(4));
     assert_eq!(

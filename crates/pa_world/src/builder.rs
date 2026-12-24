@@ -43,6 +43,8 @@ pub struct PathField {
 }
 
 pub struct Builder {
+    /// Trodden ground where nothing small grows.
+    pub bare: Vec<(Vec2, f32)>,
     pub level: Level,
     pub rng: Rng,
     pub seed: u32,
@@ -75,7 +77,7 @@ impl Builder {
             paths: vec![],
             kill_height: -30.0,
         };
-        Builder { level, seed: (seed as u32) ^ (layout * 7919), rng, taken: vec![], cells: Default::default() }
+        Builder { level, seed: (seed as u32) ^ (layout * 7919), rng, bare: vec![], taken: vec![], cells: Default::default() }
     }
 
     /// Replace each height with `f(position, current)`.
@@ -289,6 +291,9 @@ impl Builder {
 
     /// Ground cover: aligned to the slope, no collision, thinned by quality settings.
     pub fn dress(&mut self, asset: &str, x: f32, z: f32, scale: f32, tint: Vec3) {
+        if self.bare.iter().any(|(c, r)| c.distance(Vec2::new(x, z)) < *r) {
+            return;
+        }
         let n = self.level.ground.normal(x, z);
         let yaw = self.rng.range(0.0, std::f32::consts::TAU);
         let rotation = Quat::from_rotation_arc(Vec3::Y, Vec3::Y.lerp(n, 0.8).normalize()) * Quat::from_rotation_y(yaw);

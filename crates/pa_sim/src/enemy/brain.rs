@@ -3,8 +3,9 @@
 use glam::Vec3;
 
 use super::Enemy;
-use super::attack::Prey;
+use super::attack::{IDLE, Prey};
 use crate::action::{Action, ActionKind, Phase};
+use crate::boss::Scripted;
 use crate::collide::Body;
 use crate::events::{ActorRef, SimEvent};
 use crate::ids::EntityId;
@@ -36,7 +37,9 @@ pub enum Behaviour {
 
 /// Distance at which an ally draws attention away from the player.
 const DISTRACTION: f32 = 7.0;
-const ACCEL: f32 = 38.0;
+const ACCEL: f32 = 43.0;
+/// Enemies close in faster than their listed speed says.
+const APPROACH: f32 = 1.12;
 
 impl Sim {
     /// How many enemies may threaten the player at once.
@@ -73,6 +76,9 @@ impl Sim {
     }
 
     fn step_enemy(&mut self, id: EntityId, attackers: &mut u32) {
+        if self.direct_boss(id) {
+            return;
+        }
         let Some(e) = self.state.enemies.get_mut(id) else {
             return;
         };
@@ -116,9 +122,6 @@ impl Sim {
                 self.integrate(id, Vec3::ZERO, None);
             }
             _ => {
-                if e.def().boss && self.step_boss(id) {
-                    return;
-                }
                 let fleeing = e.statuses.has(StatusKind::Fear);
                 if let Some(p) = prey
                     && !fleeing
@@ -194,11 +197,14 @@ impl Sim {
     }
 
     fn try_attack(&mut self, id: EntityId, e: &Enemy, prey: &Prey, attackers: &mut u32) -> bool {
-        if e.cooldown > 0 {
-            return false;
-        }
         let def = e.def();
         let dist = flat_distance(e.pos, prey.feet);
+        let scripted = self.scripted_move(id, e, dist);
+        match scripted {
+            Scripted::Hold => return false,
+            Scripted::Free if e.cooldown > 0 => return false,
+            _ => {}
+        }
         let mask = self.boss_moves(id).unwrap_or(u16::MAX);
         let may_threaten = def.boss || *attackers < self.attacker_limit();
         let mut sight = None;
@@ -223,14 +229,24 @@ impl Sim {
                 weights[i] = a.weight * (1.0 + waited * waited);
             }
         }
+        if let Scripted::Move(m) = scripted {
+            weights = Default::default();
+            weights[m as usize] = 1.0;
+        }
         if weights.iter().all(|w| *w <= 0.0) {
             return false;
         }
         let i = self.state.rng.ai.weighted(&weights[..def.attacks.len()]);
         let a = &def.attacks[i];
-        let own = a.cooldown * self.state.rng.ai.range(0.85, 1.25);
+        let own = a.cooldown * IDLE * self.state.rng.ai.range(0.85, 1.25);
         if a.pattern.is_offensive() && !def.boss {
             *attackers += 1;
+        }
+        if def.boss {
+            self.wither_leavings(e);
+            if matches!(scripted, Scripted::Free) {
+                self.chose_freely(id);
+            }
         }
         let Some(e) = self.state.enemies.get_mut(id) else {
             return false;
@@ -342,7 +358,10 @@ impl Sim {
             return;
         };
         let def = e.def();
-        let pace = def.speed * e.statuses.speed_factor() * e.elite.map_or(1.0, |k| k.def().speed);
+        let pace = def.speed
+            * APPROACH
+            * e.statuses.speed_factor()
+            * e.elite.map_or(1.0, |k| k.def().speed);
         let rooted = e.statuses.has(StatusKind::Root) || e.statuses.frozen();
         let mut vel = e.vel;
         match (motion, def.hover) {

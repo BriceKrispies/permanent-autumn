@@ -43,6 +43,8 @@ pub struct Fx {
     rng: Rng,
     /// Share of particles kept, from the quality setting.
     pub density: f32,
+    /// Bright flashes are softened (the `flashes` setting off).
+    pub calm: bool,
 }
 
 /// How a burst of particles looks and moves.
@@ -101,6 +103,7 @@ impl Fx {
             drift,
             rng,
             density: 1.0,
+            calm: false,
         }
     }
 
@@ -180,6 +183,34 @@ impl Fx {
                 life,
                 age: 0.0,
                 size: (width, width * 0.3),
+                stretch: 0.0,
+            });
+        }
+    }
+
+    /// A stroke of `kind` between two points that fades out; `additive` 0 gives dark ink.
+    #[allow(clippy::too_many_arguments)]
+    pub fn stroke(
+        &mut self,
+        kind: K,
+        a: Vec3,
+        b: Vec3,
+        width: f32,
+        life: f32,
+        color: [f32; 4],
+        additive: f32,
+    ) {
+        if self.motes.len() < MAX {
+            let p = Particle::beam(kind, a, b, width, color, additive);
+            self.motes.push(Mote {
+                p,
+                vel: Vec3::ZERO,
+                gravity: 0.0,
+                drag: 0.0,
+                spin: 0.0,
+                life,
+                age: 0.0,
+                size: (width, width * 0.4),
                 stretch: 0.0,
             });
         }
@@ -297,8 +328,9 @@ impl Fx {
         }
         for f in &self.flashes {
             let k = 1.0 - f.age / f.life;
+            let soft = if self.calm { 0.3 } else { 1.0 };
             lights.push(PointLight {
-                color: f.light.color * k * k,
+                color: f.light.color * k * k * soft,
                 ..f.light
             });
         }

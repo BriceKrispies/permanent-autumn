@@ -28,6 +28,8 @@ pub struct Sim {
 
 impl Sim {
     pub fn new(config: RunConfig, level: Level) -> Sim {
+        let mut level = level;
+        crate::legacy::furnish(&mut level, &config.legacy, 0);
         let state = SimState::new(config, &level);
         let mut sim = Sim::assemble(state, level);
         sim.prepare_sites();
@@ -51,6 +53,8 @@ impl Sim {
 
     /// Carries the run into the next region.
     pub fn enter_level(&mut self, level: Level) {
+        let mut level = level;
+        crate::legacy::furnish(&mut level, &self.state.config.legacy, self.state.stage + 1);
         self.place = Place::new(level);
         let level = &self.place.level;
         let s = &mut self.state;
@@ -66,6 +70,7 @@ impl Sim {
         s.pickups.clear();
         s.effects.clear();
         s.boss = None;
+        s.player.renew_uses();
         s.exit_open = false;
         s.director = Director {
             enabled: s.director.enabled,
@@ -105,6 +110,7 @@ impl Sim {
         self.step_director();
         self.resolve_effects(&mut budget);
         self.bury_enemies();
+        self.step_streak();
         // Buffs that this tick's effects added count in the stats as soon as the tick ends, not a tick later.
         if self.state.player_alive() {
             let (def, stage) = (self.character(), self.state.stage);

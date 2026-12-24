@@ -11,3 +11,5 @@ pa_world.workspace = true
 glam.workspace = true
 rayon.workspace = true
 anyhow.workspace = true
+serde.workspace = true
+bincode.workspace = true

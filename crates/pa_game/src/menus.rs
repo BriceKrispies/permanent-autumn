@@ -7,8 +7,8 @@ use crate::profile::{Profile, Record, known_enemy, source_name};
 use crate::session::{Session, rarity_color, short};
 use crate::widgets::{Ui, sheet};
 use pa_render::ui::{Align, Face, Rect};
-use pa_sim::items::{self, ItemDef, Rarity};
-use pa_sim::{CharacterId, Command, Difficulty, enemy};
+use pa_sim::items::{self, ItemDef};
+use pa_sim::{BossId, CharacterId, Command, Difficulty, enemy};
 use pa_world::SiteKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +59,8 @@ pub struct Choices {
     pub tab: usize,
     pub shown_item: usize,
     pub shown_enemy: usize,
+    /// Adapter and backend, for the settings page.
+    pub renderer: String,
 }
 
 impl Default for Choices {
@@ -75,6 +77,7 @@ impl Default for Choices {
             tab: 0,
             shown_item: 0,
             shown_enemy: 0,
+            renderer: String::new(),
         }
     }
 }
@@ -281,8 +284,10 @@ fn characters(u: &mut Ui, p: &mut Pen, c: &mut Choices, pr: &Profile) -> Option<
     let y = r.y + 288.0;
     let half = r.w * 0.36;
     let mut yy = lines(p, 19.0, r.x, y, half - 24.0, CREAM, d.description) + 8.0;
-    p.text(Face::Title, 22.0, r.x, yy, Align::Left, GOLD, d.passive.0);
-    yy = lines(p, 18.0, r.x, yy + 28.0, half - 24.0, CREAM, d.passive.1) + 8.0;
+    let own = &d.passive;
+    p.text(Face::Title, 22.0, r.x, yy, Align::Left, GOLD, own.name);
+    yy = lines(p, 18.0, r.x, yy + 28.0, half - 24.0, CREAM, own.sentence);
+    yy = lines(p, 15.0, r.x, yy + 2.0, half - 24.0, DIM, own.numbers) + 8.0;
     p.text(
         Face::Body,
         18.0,
@@ -322,7 +327,8 @@ fn characters(u: &mut Ui, p: &mut Pen, c: &mut Choices, pr: &Profile) -> Option<
             GOLD,
             s.name,
         );
-        lines(p, 16.0, x + 82.0, y + 23.0, sw - 96.0, CREAM, s.description);
+        let below = lines(p, 16.0, x + 82.0, y + 23.0, sw - 96.0, CREAM, s.sentence);
+        lines(p, 14.0, x + 82.0, below + 2.0, sw - 96.0, DIM, s.numbers);
     }
     let ry = r.y + r.h - 34.0;
     if u.button(
@@ -498,29 +504,9 @@ fn settings(u: &mut Ui, p: &mut Pen, c: &mut Choices, pr: &mut Profile) -> Optio
     match c.tab {
         0 => {
             let q = &mut s.quality;
-            let presets = [
-                ("Low", 0.6, 0.35, 1, 0.75),
-                ("Medium", 0.8, 0.7, 1, 1.0),
-                ("High", 1.0, 1.0, 2, 1.0),
-            ];
-            let mut at = presets
-                .iter()
-                .position(|x| x.2 == q.vegetation && x.3 == q.shadows && x.4 == q.render_scale)
-                .unwrap_or(3);
-            let names = ["Low", "Medium", "High", "Custom"];
-            if u.cycle(p, row(), "Quality", &mut at, &names) {
-                let k = presets[at.min(2)];
-                *q = pa_render::Quality {
-                    draw_distance: k.1,
-                    vegetation: k.2,
-                    shadows: k.3,
-                    render_scale: k.4,
-                    msaa: if at == 0 { 1 } else { 4 },
-                    ambient_occlusion: at > 0,
-                    particles: if at == 0 { 0.5 } else { 1.0 },
-                    texture_half: at == 0,
-                    ..q.clone()
-                };
+            let mut at = crate::presets::which(q);
+            if u.cycle(p, row(), "Quality", &mut at, &crate::presets::NAMES) {
+                *q = crate::presets::apply(q, at);
                 ch = true;
             }
             ch |= u.toggle(p, row(), "Full screen", &mut s.fullscreen);
@@ -585,6 +571,16 @@ fn settings(u: &mut Ui, p: &mut Pen, c: &mut Choices, pr: &mut Profile) -> Optio
                 row(),
                 "Half-size textures (after restart)",
                 &mut q.texture_half,
+            );
+            let line = format!("Renderer: {}", c.renderer);
+            p.text(
+                Face::Body,
+                16.0,
+                r.x + 6.0,
+                r.y + r.h - 20.0,
+                Align::Left,
+                DIM,
+                &line,
             );
         }
         1 => {
@@ -764,10 +760,14 @@ fn item_card(p: &mut Pen, d: &ItemDef, r: Rect, count: u32) {
         rarity_color(d.rarity),
         d.name,
     );
+    let class = match trophy_of(d) {
+        Some(b) => format!("Trophy of {}", b.def().title),
+        None => format!("{:?}", d.rarity),
+    };
     let sub = if count > 0 {
-        format!("{:?}, {count} held", d.rarity)
+        format!("{class}, {count} held")
     } else {
-        format!("{:?}", d.rarity)
+        class
     };
     p.text(
         Face::Body,
@@ -788,6 +788,11 @@ fn item_card(p: &mut Pen, d: &ItemDef, r: Rect, count: u32) {
         d.description,
     );
     lines(p, 17.0, r.x + 8.0, y + 10.0, r.w - 16.0, GOLD, d.stacking);
+}
+
+/// The boss that alone gives this item.
+fn trophy_of(d: &ItemDef) -> Option<BossId> {
+    BossId::ALL.into_iter().find(|b| b.def().trophy == d.id)
 }
 
 /// Grid of item emblems. Returns the focused and the chosen index.
@@ -903,10 +908,20 @@ fn satchel(u: &mut Ui, p: &mut Pen, run: &Session) -> Option<Ask> {
         let q = run.chart.uv(x, z);
         (mx + q.x * 380.0, r.y + q.y * 380.0)
     };
-    for (s, st) in run.sim.level().sites.iter().zip(&run.sim.state.sites) {
+    for (n, (s, st)) in run
+        .sim
+        .level()
+        .sites
+        .iter()
+        .zip(&run.sim.state.sites)
+        .enumerate()
+    {
         let icon = match s.kind {
             SiteKind::Objective if st.progress < 1.0 => "map_objective",
             SiteKind::Merchant => "map_merchant",
+            SiteKind::Heirloom if run.sim.legacy_open(n) => "map_shrine",
+            SiteKind::Cask => "map_chest",
+            SiteKind::Grave if st.uses > 0 => "map_objective",
             SiteKind::BossGate => "map_boss",
             SiteKind::Exit if run.sim.state.exit_open => "map_exit",
             SiteKind::SacrificeShrine
@@ -1022,11 +1037,13 @@ fn encyclopedia(u: &mut Ui, p: &mut Pen, c: &mut Choices, pr: &Profile) -> Optio
             card.y + 170.0,
             Align::Center,
             rarity_color(d.rarity),
-            match d.rarity {
-                Rarity::Common => "Common",
-                Rarity::Uncommon => "Uncommon",
-                Rarity::Rare => "Rare",
-                Rarity::Legendary => "Legendary",
+            &match (trophy_of(d), d.rarity) {
+                // A boss that has been met has a name.
+                (Some(b), _) if known_enemy(pr, b.def().body) > 0 => {
+                    format!("Trophy of {}", b.def().title)
+                }
+                (Some(b), _) => format!("Trophy of the guardian of {}", b.def().region.name()),
+                (_, r) => format!("{r:?}"),
             },
         );
     }
@@ -1165,8 +1182,13 @@ fn achievements(u: &mut Ui, p: &mut Pen, pr: &Profile) -> Option<Ask> {
             14.0,
             WHITE,
         );
+        let art = match d.id {
+            "chain_wildfire" => "badge_ten_stack".to_string(),
+            "chain_harvest_moon" => "badge_twenty_stack".to_string(),
+            id => format!("badge_{id}"),
+        };
         p.image(
-            &format!("badge_{}", d.id),
+            &art,
             q.x + 12.0,
             q.y + 8.0,
             68.0,
@@ -1370,6 +1392,7 @@ fn summary(u: &mut Ui, p: &mut Pen, c: &Choices, run: &Session) -> Option<Ask> {
         ("Elites", rec.elites.to_string()),
         ("Damage dealt", short(rec.damage as f32)),
         ("Heaviest blow", short(rec.biggest_hit)),
+        ("Best chain", rec.best_chain.to_string()),
         ("Seed", rec.seed.to_string()),
     ];
     for (i, (n, v)) in rows.iter().enumerate() {

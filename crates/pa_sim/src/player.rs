@@ -17,23 +17,24 @@ use crate::rules::{Condition, Trigger};
 use crate::sim::Sim;
 use crate::stats::{Stat, StatBlock, StatBuilder, StatOp};
 use crate::status::{StatusKind, Statuses};
+use crate::streak::Streak;
 use crate::{DT, TICK_HZ};
 
 pub const PLAYER_RADIUS: f32 = 0.35;
 pub const PLAYER_HEIGHT: f32 = 1.8;
 pub const EYE_HEIGHT: f32 = 1.65;
-pub const GRAVITY: f32 = 22.0;
-const WALK_SPEED: f32 = 6.0;
-const SPRINT_SPEED: f32 = 8.7;
-const GROUND_ACCEL: f32 = 70.0;
-const AIR_ACCEL: f32 = 22.0;
+pub const GRAVITY: f32 = 26.0;
+const WALK_SPEED: f32 = 7.1;
+const SPRINT_SPEED: f32 = 10.5;
+const GROUND_ACCEL: f32 = 100.0;
+const AIR_ACCEL: f32 = 34.0;
 const JUMP_HEIGHT: f32 = 1.35;
 pub(crate) const PLAYER_STEP: f32 = 0.45;
 /// One more than the six ticks of grace, because the first airborne tick already counts one off.
 const COYOTE_TICKS: u32 = 7;
 const BUFFER_TICKS: u32 = 7;
 /// A skill pressed slightly early still comes out.
-const SKILL_BUFFER_TICKS: u32 = 10;
+const SKILL_BUFFER_TICKS: u32 = 9;
 /// Acquisitions remembered for effects that copy recent items.
 const RECENT_ITEMS: usize = 16;
 
@@ -138,9 +139,13 @@ pub struct Player {
     pub tally: u32,
     /// Ticks until the tally lapses without another precise hit.
     pub tally_clock: u32,
+    /// The running chain of kills.
+    pub streak: Streak,
 
     pub(crate) buttons: Buttons,
     pub(crate) queued: Option<(Skill, u32)>,
+    /// Ticks left on a primary press made during a recovery.
+    pub(crate) primary_buffer: u32,
     pub(crate) coyote: u32,
     pub(crate) jump_buffer: u32,
     pub(crate) jumps_used: u32,
@@ -192,8 +197,10 @@ impl Player {
             swing: 1,
             tally: 0,
             tally_clock: 0,
+            streak: Streak::default(),
             buttons: Buttons::NONE,
             queued: None,
+            primary_buffer: 0,
             coyote: 0,
             jump_buffer: 0,
             jumps_used: 0,
@@ -256,6 +263,17 @@ impl Player {
         self.safe_ticks = 0;
     }
 
+    /// Rules that act a number of times per region may do so again.
+    pub(crate) fn renew_uses(&mut self) {
+        for stack in &mut self.items {
+            for (used, rule) in stack.used.iter_mut().zip(items::def(stack.id).rules) {
+                if rule.renewed {
+                    *used = 0;
+                }
+            }
+        }
+    }
+
     /// The same buff from the same source refreshes instead of adding up.
     pub(crate) fn add_buff(&mut self, buff: Buff) {
         let same =
@@ -285,6 +303,7 @@ impl Player {
             Condition::Shielded => self.shield > 0.0,
             Condition::WasCritical
             | Condition::Overflowing
+            | Condition::FromPrimary
             | Condition::FromSkill
             | Condition::TargetHas(_)
             | Condition::TargetAfflicted
@@ -304,6 +323,7 @@ impl Player {
                 }
             }
         }
+        self.streak.apply(&mut b);
         for buff in &self.buffs {
             b.apply(buff.stat, buff.op, buff.amount);
         }
@@ -626,8 +646,15 @@ impl Sim {
             let done = self.try_skill(skill, left == SKILL_BUFFER_TICKS);
             self.state.player.queued = (!done && left > 1).then_some((skill, left - 1));
         }
-        if input.buttons.has(Buttons::PRIMARY) && !self.is_charged(Skill::Primary) {
-            self.try_skill(Skill::Primary, false);
+        let p = &mut self.state.player;
+        p.primary_buffer = if pressed.has(Buttons::PRIMARY) {
+            SKILL_BUFFER_TICKS
+        } else {
+            p.primary_buffer.saturating_sub(1)
+        };
+        let wants = input.buttons.has(Buttons::PRIMARY) || p.primary_buffer > 0;
+        if wants && !self.is_charged(Skill::Primary) && self.try_skill(Skill::Primary, false) {
+            self.state.player.primary_buffer = 0;
         }
     }
 

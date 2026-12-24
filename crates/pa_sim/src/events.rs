@@ -18,6 +18,7 @@ use crate::pickup::PickupKind;
 use crate::player::DashStyle;
 use crate::projectile::ProjectileKind;
 use crate::status::StatusKind;
+use crate::streak::{Feat, Tier};
 
 /// The look and sound of damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +123,10 @@ pub enum SimEvent {
         origin: Vec3,
         dir: Vec3,
         reach: f32,
+    },
+    /// The player turned into fog.
+    FogBegan {
+        seconds: f32,
     },
     /// A skill with a transformed state began it, for `seconds`.
     Transformed {
@@ -391,9 +396,30 @@ pub enum SimEvent {
         phase: u8,
         pos: Vec3,
     },
+    /// Its weak point lies open: after a move that cost it, or because its stagger meter was `broken`.
+    BossOpened {
+        id: EntityId,
+        pos: Vec3,
+        seconds: f32,
+        broken: bool,
+    },
+    /// It is beaten and comes apart.
+    BossUnravels {
+        boss: BossId,
+        id: EntityId,
+        pos: Vec3,
+        seconds: f32,
+    },
     BossDefeated {
         boss: BossId,
         pos: Vec3,
+    },
+    /// What was earned beyond the coins: the trophy, and a second gift for a fight without a scratch or in good time.
+    BossRewarded {
+        boss: BossId,
+        trophy: ItemId,
+        unhurt: bool,
+        swift: bool,
     },
     ArenaSealed {
         center: Vec3,
@@ -402,6 +428,49 @@ pub enum SimEvent {
     ExitOpened {
         pos: Vec3,
     },
+    // What the orchard remembers
+    SeedFound {
+        total: u32,
+    },
+    HeirloomPlanted {
+        site: u32,
+        pos: Vec3,
+    },
+    HeirloomHarvested {
+        site: u32,
+        pos: Vec3,
+        old: bool,
+    },
+    CaskBanked {
+        site: u32,
+        amount: u32,
+        kept: u32,
+    },
+    CaskPaid {
+        site: u32,
+        amount: u32,
+    },
+    GraveFound {
+        site: u32,
+        item: ItemId,
+        pos: Vec3,
+    },
     RegionLeft,
     RunWon,
+
+    // Chains
+    ChainGrew {
+        value: u32,
+        tier: Option<Tier>,
+        feat: Option<Feat>,
+    },
+    ChainTier {
+        tier: Tier,
+    },
+    /// The chain ran out: `best` is the run's best chain, `coins` what this one paid.
+    ChainEnded {
+        value: u32,
+        best: u32,
+        coins: u32,
+    },
 }

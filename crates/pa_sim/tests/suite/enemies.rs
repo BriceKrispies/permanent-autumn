@@ -33,9 +33,13 @@ fn unfair(kind: EnemyKind) -> Option<String> {
             match e {
                 SimEvent::EnemyAttackReleased { attack, .. } => released[*attack as usize] += 1,
                 SimEvent::PlayerHurt { .. } => {
-                    let action = sim.state.enemies.get(foe).map(|e| e.action);
+                    let foe = sim.state.enemies.get(foe).unwrap();
+                    let (cause, action) = (cause_of_harm(&sim), foe.action);
+                    let dist = flat_distance(foe.pos, sim.state.player.pos);
+                    let height = sim.state.player.pos.y;
                     return Some(format!(
-                        "{kind:?} hit a dodging player during {action:?} after {released:?}"
+                        "{kind:?} hit a dodging player: {cause}; {dist:.1} m away, feet at {height:.2}, during \
+                         {action:?} after {released:?}"
                     ));
                 }
                 _ => {}

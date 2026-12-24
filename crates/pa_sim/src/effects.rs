@@ -169,6 +169,9 @@ impl Sim {
             stack.cooldowns[r] = ticks(wait);
         }
         stack.used[r] = stack.used[r].saturating_add(1);
+        if stack.used[r] % rule.every.0 != rule.every.1 {
+            return None;
+        }
         let ctx = EffectCtx {
             chain: ctx.chain.extend(key),
             ..*ctx
@@ -189,6 +192,9 @@ impl Sim {
         match c {
             Condition::WasCritical => ctx.is_some_and(|c| c.critical),
             Condition::Overflowing => ctx.is_some_and(|c| c.excess > 0.0),
+            Condition::FromPrimary => {
+                ctx.is_some_and(|c| c.source == Source::Skill(Skill::Primary))
+            }
             Condition::FromSkill => ctx.is_some_and(|c| matches!(c.source, Source::Skill(_))),
             Condition::TargetHas(kind) => target().is_some_and(|e| e.statuses.has(kind)),
             Condition::TargetAfflicted => target().is_some_and(|e| e.statuses.any()),
@@ -338,7 +344,10 @@ impl Sim {
             }
             Effect::DuplicateRecent { rarity, count } => {
                 let recent = self.state.player.recent.iter().rev();
-                let found = recent.copied().find(|i| items::def(*i).rarity == *rarity);
+                let found = recent.copied().find(|i| {
+                    let d = items::def(*i);
+                    d.rarity == *rarity && !d.trophy
+                });
                 if let Some(item) = found {
                     self.gain_item(item, count.at(n) as u32, ctx.chain);
                 }
@@ -365,6 +374,12 @@ impl Sim {
             Effect::Coins(a) => {
                 let amount = self.measure(a, n, q);
                 self.gain_coins_from(amount.min(1.0e6) as u32, source, ctx.chain);
+            }
+            Effect::Fog { seconds } => {
+                let seconds = seconds.at(n);
+                let p = &mut self.state.player;
+                p.invulnerable = p.invulnerable.max(ticks(seconds));
+                self.events.push(SimEvent::FogBegan { seconds });
             }
             // Read by the lethal check itself, before anything is queued.
             Effect::Survive { .. } => {}

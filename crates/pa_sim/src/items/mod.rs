@@ -3,6 +3,7 @@
 mod common;
 mod legendary;
 mod rare;
+mod trophy;
 mod uncommon;
 
 use serde::{Deserialize, Serialize};
@@ -64,6 +65,8 @@ pub struct ItemDef {
     pub tags: &'static [Tag],
     pub stats: &'static [StatMod],
     pub rules: &'static [Rule],
+    /// Comes from one boss and from nowhere else.
+    pub trophy: bool,
 }
 
 impl ItemDef {
@@ -76,6 +79,7 @@ impl ItemDef {
         tags: &[],
         stats: &[],
         rules: &[],
+        trophy: false,
     };
 }
 
@@ -89,11 +93,22 @@ pub fn of_rarity(rarity: Rarity) -> &'static [ItemDef] {
     }
 }
 
+/// The trophies in the order of the bosses.
+pub fn trophies() -> &'static [ItemDef] {
+    trophy::ITEMS
+}
+
 pub fn all() -> impl Iterator<Item = &'static ItemDef> {
-    Rarity::ALL.into_iter().flat_map(of_rarity)
+    Rarity::ALL
+        .into_iter()
+        .flat_map(of_rarity)
+        .chain(trophies())
 }
 
 pub fn get(id: ItemId) -> Option<&'static ItemDef> {
+    if let Some(i) = id.0.checked_sub(trophy::BASE) {
+        return trophies().get(i as usize);
+    }
     let rarity = *Rarity::ALL.get(id.0 as usize / 100)?;
     of_rarity(rarity).get(id.0 as usize % 100)
 }

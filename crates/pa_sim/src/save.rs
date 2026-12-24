@@ -13,7 +13,7 @@ use crate::state::SimState;
 
 const MAGIC: [u8; 4] = *b"PAUT";
 /// Raised whenever the layout of `SimState` changes.
-pub const SAVE_VERSION: u32 = 4;
+pub const SAVE_VERSION: u32 = 12;
 const HEADER: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,6 +129,8 @@ impl Sim {
     /// Resumes a run in the level it was saved in; `peek` tells which one that is.
     pub fn load(bytes: &[u8], level: Level) -> Result<Sim, SaveError> {
         let state = decode(bytes)?;
+        let mut level = level;
+        crate::legacy::furnish(&mut level, &state.config.legacy, state.stage);
         let same = state.region == level.region
             && state.level_seed == level.seed
             && state.sites.len() == level.sites.len();
