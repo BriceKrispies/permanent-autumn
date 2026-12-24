@@ -52,12 +52,12 @@ small a { color: inherit; } small { font-size: 1rem; }
     <div><dt>F</dt><dd>use, open, hold</dd></div>
     <div><dt>Tab, Esc</dt><dd>satchel, pause</dd></div>
   </dl>
-  <small>Needs a computer with a graphics card, and a browser with WebGPU. The download is about 57 MB. Runs are saved in this browser.
+  <small>Needs a computer with a graphics card, and a browser with WebGPU. The download is about 60 MB. Runs are saved in this browser.
   <a href="https://github.com/BriceKrispies/permanent-autumn">Source, MIT licence</a>. <a href="credits.txt">Credits</a>, <a href="libraries.txt">libraries</a>.</small>
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);
-const DATA = "data-71d8d62d2d2b.gz", BYTES = +"56047134";
+const DATA = "data-af1d2ef32599.gz", BYTES = +"59183945";
 
 function fail(text) {
   document.body.classList.remove("playing");
@@ -88,8 +88,8 @@ $("begin").addEventListener("click", async () => {
   $("begin").disabled = true;
   $("wait").hidden = false;
   try {
-    const [module, pack] = await Promise.all([import("./game-ecadbf70bf42.js"), fetchPack()]);
-    await module.default({ module_or_path: "./game-ecadbf70bf42_bg.wasm" });
+    const [module, pack] = await Promise.all([import("./game-1a6fb7bfc767.js"), fetchPack()]);
+    await module.default({ module_or_path: "./game-1a6fb7bfc767_bg.wasm" });
     $("step").textContent = "Laying out the valley. This may take a moment.";
     $("bar").removeAttribute("value");
     await new Promise(r => setTimeout(r, 60));
